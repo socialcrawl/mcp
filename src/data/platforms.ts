@@ -36,11 +36,11 @@ export const PLATFORMS: Platform[] = [
   {
     slug: "youtube",
     name: "YouTube",
-    endpointCount: 30,
+    endpointCount: 32,
     social: true,
     category: "major",
     description:
-      "Channels, videos, shorts, comments and replies, related ('up next') videos, video sponsors, playlists and playlist items, community posts, keyword/hashtag/advanced search and autocomplete suggestions, trending videos and shorts, channel live streams, channel contact email and country lookup (channel/about — billed only when an address is returned), downloadable media files (audio, video, subtitles, thumbnails), a video's playback availability by country (`include=availability` on youtube/video), batch video/channel/transcript lookups, and video transcripts.",
+      "Channels, videos, shorts, comments and replies (a video with comments turned off answers free with `comments_disabled`), related ('up next') videos, video sponsors, playlists and playlist items, community posts, keyword/hashtag/advanced search (with `features` filters) and autocomplete suggestions, search inside one channel (channel/search), a channel's podcasts, trending videos and shorts, channel live streams, `sort=oldest` on channel videos and shorts and sorts on lives and playlists, channel contact email and country lookup (channel/about — billed only when an address is returned), downloadable media files (audio, video, subtitles, thumbnails), a video's playback availability by country (`include=availability` on youtube/video), batch video/channel/transcript lookups, and video transcripts.",
   },
   {
     slug: "twitter",
@@ -63,11 +63,11 @@ export const PLATFORMS: Platform[] = [
   {
     slug: "facebook",
     name: "Facebook",
-    endpointCount: 32,
+    endpointCount: 33,
     social: true,
     category: "major",
     description:
-      "Pages, groups and group posts, posts, comments and replies, photos, reels (incl. the full reels feed with per-item view counts), events and event search, Marketplace (keyword search, location search, item details), video and ad transcripts, keyword search over posts, pages, people, videos and groups (search/*), hashtag and page-mention search, and the full Facebook Ad Library (ads, company ads filterable by publisher platform and ad category, ad search, company search, advertiser profiles). `include=group` on facebook/post fills the group's name and member count.",
+      "Pages, groups and group posts, a group's upcoming events (group/events, `include=details` for start time, venue, hosts and RSVPs), posts, comments and replies (with sticker, GIF and image media), photos, reels (incl. the full reels feed with per-item view counts), events and event search, Marketplace (keyword search, location search, item details), video and ad transcripts, keyword search over posts, pages, people, videos and groups (search/*), hashtag and page-mention search, and the full Facebook Ad Library (ads, company ads filterable by publisher platform and ad category, ad search with canonical post rows, company search, advertiser profiles). `include=group` on facebook/post fills the group's name and member count; `include=details` on facebook/profile adds the verified flag and following count at no extra credit.",
   },
   {
     slug: "reddit",
@@ -90,11 +90,11 @@ export const PLATFORMS: Platform[] = [
   {
     slug: "pinterest",
     name: "Pinterest",
-    endpointCount: 6,
+    endpointCount: 7,
     social: true,
     category: "additional",
     description:
-      "Pins, boards, user boards, keyword search, Pinterest Trends by country (top rising search terms), and Pinterest Save-Button counts for any URL (url-stats).",
+      "Profiles, pins, boards, user boards, keyword search, Pinterest Trends by country (top rising search terms), and Pinterest Save-Button counts for any URL (url-stats).",
   },
   {
     slug: "twitch",
@@ -126,11 +126,11 @@ export const PLATFORMS: Platform[] = [
   {
     slug: "telegram",
     name: "Telegram",
-    endpointCount: 4,
+    endpointCount: 5,
     social: true,
     category: "additional",
     description:
-      "Public Telegram channel profiles, channel post feeds, single post lookups, and keyword channel discovery (`search`, from a public web index — not real time; optional subscriber join).",
+      "Public Telegram channel profiles, channel post feeds, single post lookups, a post's comments (author, text, date, reactions, `parent_id`, media; newest 100 on page 1, then 50 a page by cursor; a channel with no discussion group answers free with `comments_disabled: true`), and keyword channel discovery (`search`, from a public web index — not real time; optional subscriber join).",
   },
   {
     slug: "gab",
@@ -180,19 +180,19 @@ export const PLATFORMS: Platform[] = [
   {
     slug: "google",
     name: "Google",
-    endpointCount: 13,
+    endpointCount: 23,
     social: true,
     category: "utility",
     description:
-      "Google web search, Google Maps business search (up to 100 places for a keyword in a location), Google Ads Transparency Center (ad details, advertiser search, company ads, an advertiser's verified identity), Google Business Profile (place info, extended cross-source reviews, owner updates, Q&A), and Google Travel hotels (search + rich hotel details).",
+      "Google web search, Google Images, Google Patents, the AI Overview for a query, search autocomplete, Google Maps business search (up to 100 places for a keyword in a location, with rating and opening-hours filters), Google Business Profile (place info, Google Maps reviews by place_id or cid up to 1,000 deep with sort, `since`, phrase and topic filters, an async review history job up to 10,000 reviews, extended cross-source reviews, every review one contributor has written, popular times, photos and videos, the menu, owner updates, Q&A), Google Ads Transparency Center (ad details, advertiser search, company ads, an advertiser's verified identity), keyword volume, and Google Travel hotels (search + rich hotel details).",
   },
   {
     slug: "amazon",
     name: "Amazon",
-    endpointCount: 8,
+    endpointCount: 9,
     social: true,
     description:
-      "Product search, full ASIN product details, on-page reviews, buy-box sellers and offers, Amazon shop/storefront pages, Best Sellers charts by category, current deals, and seller profiles — across ~13 Amazon marketplaces via the country parameter.",
+      "Product search and search suggestions, full ASIN product details, on-page reviews, buy-box sellers and offers, Amazon shop/storefront pages, Best Sellers charts by category, current deals, and seller profiles — across ~13 Amazon marketplaces via the country parameter.",
   },
   {
     slug: "google_shopping",
@@ -239,21 +239,38 @@ export const PLATFORMS: Platform[] = [
       "Trustpilot business search and company reviews — brand-reputation data keyed by company domain (shipping, refunds, support sentiment). For product reviews use amazon/reviews or google_shopping/reviews.",
   },
   {
+    slug: "yelp",
+    name: "Yelp",
+    endpointCount: 5,
+    social: false,
+    category: "commerce",
+    description:
+      "Yelp business profiles by 22-character id, name slug or any `/biz/` link (phone, website, claimed and closed flags, amenities, menu link, neighborhoods), business reviews at 1 credit a page (`limit` 1 to 49, `sort` newest/oldest/rating, rating, language, text and Elite filters, hidden not-recommended reviews with owner replies, `review.ext.yelp` votes and reactions), an async review history job for one business, and business search (compact and full-card; `bbox` tiles a region past 240 results; sponsored rows flagged).",
+  },
+  {
+    slug: "prism",
+    name: "Prism",
+    endpointCount: 54,
+    social: false,
+    description:
+      "Cross-platform composite intelligence — server-side recipes that fan out across many platforms and fold the legs into one unified report. Creator search by niche, market and measured views (`creators`, GET or POST: lookalikes via `similar_to`, handle lists, contact filters, fill-to-limit under `max_credits`), comments under up to 25 post URLs in one call (`post-comments`), multi-platform discovery runs (`discover`: keywords or a plain-language description, inline or as a background run or schedule, never spending past `max_credits`), universal URL lookup, full comment harvesting and new-comment polling on a whole profile (profile/comments), brand-mention and consumer-demand nowcasts, AI share-of-voice / GEO monitoring, crisis radar and post-mortems, cross-source reputation, share-of-voice, creator vetting and creator cards, handle audits, name-to-accounts resolution (find-accounts), handle/link mention search, adverse-post screening, campaign-brief checks, hook/format lift, term earliness across platforms, a no-keyword country trend board, commenter language mix, comment-sourced buyer leads, multi-engine AI consensus answers, org/repo radar, Korea gap analysis, video/app/product intelligence, batch lookups (post-stats, profiles, comment-lookup), and async background jobs of up to 5,000 items (jobs). Each composite emits a per-leg transparency array; pricing is flat or metered per recipe (see the pricing docs topic and the socialcrawl_estimate tool). Also bulk review history (`POST reviews/bulk`): up to 20,000 Yelp, Tripadvisor, App Store or Google Play items in one background job at 1 credit per started 4 pages, delivered as one gzipped file with a manifest, managed through `socialcrawl_manage` area `review_history`.",
+  },
+  {
     slug: "g2",
     name: "G2",
     endpointCount: 7,
     social: false,
     category: "commerce",
     description:
-      "G2 software marketplace — product pages by slug or URL, product reviews, category product listings and the full category URL index, vendor (seller) profiles with their product catalogue, and a product URL index for crawling.",
+      "G2 software marketplace — product pages by slug or URL, product reviews (`depth` 1 to 100, no repeated pages; an unknown slug is a free 404 with did-you-mean slugs), category product listings and the full category URL index, vendor (seller) profiles with their product catalogue, and a searchable product URL index for crawling.",
   },
   {
     slug: "google_play",
     name: "Google Play",
-    endpointCount: 9,
+    endpointCount: 11,
     social: false,
     description:
-      "Google Play app search, full app details, app reviews with developer replies, store charts (top free/paid/grossing), a filterable app listings database, search suggestions, and categories/locations/languages reference data.",
+      "Google Play app search, books and audiobooks search, films and shows search, full app details, app reviews with developer replies, store charts (top free/paid/grossing), a filterable app listings database, search suggestions, and categories/locations/languages reference data.",
   },
   {
     slug: "app_store",
@@ -266,11 +283,11 @@ export const PLATFORMS: Platform[] = [
   {
     slug: "tripadvisor",
     name: "Tripadvisor",
-    endpointCount: 16,
+    endpointCount: 15,
     social: false,
     category: "commerce",
     description:
-      "Hotels, restaurants, attractions and cruise ships — search and full detail for each, plus traveler reviews with owner replies, review images, and cross-language auto-translation metadata. Also place lookup by URL, destination autocomplete, and the experience types available in a destination.",
+      "Hotels, restaurants and attractions — search and full detail for each — plus cruise details and cruise reviews. Traveler reviews go up to 500 deep newest first (`depth`) with visit month, traveller type, sub-ratings, owner replies, review images and cross-language auto-translation metadata; a place that does not exist is a free 404. Also place lookup by URL, destination autocomplete, and the experience types available in a destination.",
   },
   {
     slug: "walmart",
@@ -381,15 +398,6 @@ export const PLATFORMS: Platform[] = [
       "Gumtree UK classifieds — listing search and details, similar listings, seller profiles and their active ads, search suggestions, trending searches, the category tree with per-category filters, and location autocomplete plus nearest-location lookup.",
   },
   {
-    slug: "yelp",
-    name: "Yelp",
-    endpointCount: 5,
-    social: false,
-    category: "commerce",
-    description:
-      "Yelp business profiles by encid, business reviews, business search (compact and full-card variants), and search suggestions.",
-  },
-  {
     slug: "utility",
     name: "Utility",
     endpointCount: 13,
@@ -454,11 +462,11 @@ export const PLATFORMS: Platform[] = [
   {
     slug: "hackernews",
     name: "Hacker News",
-    endpointCount: 4,
+    endpointCount: 5,
     social: false,
     category: "utility",
     description:
-      "Story search, story details, story comment trees, and user profiles. Backed by the public Algolia HN API.",
+      "Story search, the front-page feeds (top, new, best, Ask HN, Show HN, job; up to 100 a page), story details and comment trees by id or URL, and user profiles. Backed by the public Algolia HN API.",
   },
   {
     slug: "quora",
@@ -481,11 +489,11 @@ export const PLATFORMS: Platform[] = [
   {
     slug: "github",
     name: "GitHub",
-    endpointCount: 12,
+    endpointCount: 13,
     social: false,
     category: "utility",
     description:
-      "Users, repositories, user repos, READMEs, releases, issues, pull requests, issue/PR comments, issue/PR search, and composite repo top-issues/dossier + user profile-velocity reports. Backed by the official GitHub REST API.",
+      "Users, repositories (stars, forks, open issues, language, last push), user repos, repository search with GitHub qualifiers (`topic:`, `language:`, `stars:>N`), READMEs, releases, issues and pull requests (state, close reason, merged, labels, full body), issue/PR comments, issue/PR search, and composite repo top-issues/dossier + user profile-velocity reports. Backed by the official GitHub REST API.",
   },
   {
     slug: "tavily",
@@ -499,11 +507,11 @@ export const PLATFORMS: Platform[] = [
   {
     slug: "naver",
     name: "Naver",
-    endpointCount: 20,
+    endpointCount: 21,
     social: true,
     category: "utility",
     description:
-      "Korea's #1 search portal — search corpora (blog, news, encyclopedia, cafe article, Q&A/KiN, local places, image, web), the Korean-language errata and adult-term classifiers, Naver Data Lab search-trend + shopping-insight time series, and Korean local marketing: Naver Map place rank for keywords from a point, place search, place cards, the newest visitor reviews with free sentiment labels, Naver blog cards with the public daily visitor counter, and a blog's full post list.",
+      "Korea's #1 search portal — search corpora (blog, news, encyclopedia, cafe article, Q&A/KiN, local places, image, web), the Korean-language errata and adult-term classifiers, Naver Data Lab search-trend + shopping-insight time series, and Korean local marketing: Naver Map place rank for keywords from a point, place search, place cards, the newest visitor reviews with free sentiment labels, Naver blog cards with the public daily visitor counter, and a blog's full post list. Also Naver's AI Briefing for a query (ai-overview).",
   },
   {
     slug: "rumble",
@@ -517,20 +525,20 @@ export const PLATFORMS: Platform[] = [
   {
     slug: "bluesky",
     name: "Bluesky",
-    endpointCount: 4,
+    endpointCount: 5,
     social: true,
     category: "additional",
     description:
-      "Profiles, user posts, post details, and keyword post search (newest-first or top, with date, language and author filters) from the AT Protocol social network.",
+      "Profiles, user posts (with a `filter` and a cursor), a user's followers, post details, and keyword post search (newest-first or top, with date, language and author filters) from the AT Protocol social network.",
   },
   {
     slug: "spotify",
     name: "Spotify",
-    endpointCount: 6,
+    endpointCount: 7,
     social: true,
     category: "additional",
     description:
-      "Artists, tracks, albums, podcasts, podcast episodes, and search across the Spotify catalog.",
+      "Artists, tracks, albums, playlists with their tracks, podcasts, podcast episodes, and search across the Spotify catalog.",
   },
   {
     slug: "apple_music",
@@ -542,6 +550,32 @@ export const PLATFORMS: Platform[] = [
       "Apple Music catalog search, artist, album, and track details, and the per-country Apple Music charts (top songs, albums, music videos, playlists).",
   },
   {
+    slug: "apple_maps",
+    name: "Apple Maps",
+    endpointCount: 2,
+    social: false,
+    category: "commerce",
+    description:
+      "Apple Maps places — search a map box or around a point, and up to 50 places by id in one call (address parts, categories, review excerpts, guides and photo categories). 1 credit each.",
+  },
+  {
+    slug: "bing",
+    name: "Bing",
+    endpointCount: 7,
+    social: false,
+    category: "utility",
+    description:
+      "Bing web search — the first results page for a query (market, country, language, safe search, time range, device), a domain's rank up to 200 deep, Bing Images, Bing Videos, Bing Shopping product search and a product with its offers, and search suggestions for a partial query.",
+  },
+  {
+    slug: "soundcloud",
+    name: "SoundCloud",
+    endpointCount: 1,
+    social: true,
+    description:
+      "A SoundCloud track by link — title, artist, plays, likes, comments, reposts, genre, length and artwork. 1 credit.",
+  },
+  {
     slug: "search",
     name: "Universal Search",
     endpointCount: 6,
@@ -549,14 +583,6 @@ export const PLATFORMS: Platform[] = [
     category: "utility",
     description:
       "Meta-search lanes: `everywhere` fuses the social platforms plus news, Bluesky, Quora and Naver (Hangul queries) in a single flat-priced call, with date windows, platform include/exclude, language and country filters, `depth=quick`, row labels and comment/author follow-ups; `POST everywhere` runs a list of searches as one background run, or turns a search into a scheduled watch that delivers only new rows (runs, lists and watches are managed through `socialcrawl_manage` area `search_runs`); `multi` runs each named platform's own native search for one query in one call, priced as the sum of those native pages; `forums` fuses Reddit + Hacker News + Naver KiN/Cafe with top comments inline; `news` plans, localizes, and fans a query out across up to 12 Google News country editions with metered per-leg billing; `creators` fuses TikTok + Threads + Instagram creator discovery, ranked by relevance, followers and verification. LLM-planned, RRF-fused, LLM-reranked, clustered.",
-  },
-  {
-    slug: "prism",
-    name: "Prism",
-    endpointCount: 53,
-    social: false,
-    description:
-      "Cross-platform composite intelligence — server-side recipes that fan out across many platforms and fold the legs into one unified report. Creator search by niche, market and measured views (`creators`, GET or POST: lookalikes via `similar_to`, handle lists, contact filters, fill-to-limit under `max_credits`), comments under up to 25 post URLs in one call (`post-comments`), multi-platform discovery runs (`discover`: keywords or a plain-language description, inline or as a background run or schedule, never spending past `max_credits`), universal URL lookup, full comment harvesting and new-comment polling on a whole profile (profile/comments), brand-mention and consumer-demand nowcasts, AI share-of-voice / GEO monitoring, crisis radar and post-mortems, cross-source reputation, share-of-voice, creator vetting and creator cards, handle audits, name-to-accounts resolution (find-accounts), handle/link mention search, adverse-post screening, campaign-brief checks, hook/format lift, term earliness across platforms, a no-keyword country trend board, commenter language mix, comment-sourced buyer leads, multi-engine AI consensus answers, org/repo radar, Korea gap analysis, video/app/product intelligence, batch lookups (post-stats, profiles, comment-lookup), and async background jobs of up to 5,000 items (jobs). Each composite emits a per-leg transparency array; pricing is flat or metered per recipe (see the pricing docs topic and the socialcrawl_estimate tool).",
   },
   {
     slug: "content_analysis",
@@ -578,11 +604,11 @@ export const PLATFORMS: Platform[] = [
   {
     slug: "jobs",
     name: "Jobs",
-    endpointCount: 11,
+    endpointCount: 18,
     social: false,
     category: "utility",
     description:
-      "Job listings across LinkedIn, Indeed, Bing and Xing — keyword/location search plus single-listing detail for each, LinkedIn organization-id resolution, and salary ranges by job title and country with title suggestions.",
+      "Job listings across LinkedIn, Indeed (with job type, workplace, salary, experience and recency filters), Google Jobs, Bing and Xing — keyword/location search plus single-listing detail — a company's open roles on its own Greenhouse, Lever, Ashby or Workday board (up to 100 a call), Levels.fyi jobs with pay, LinkedIn organization-id resolution, and salary ranges by job title and country with title suggestions.",
   },
   {
     slug: "us_congress_trades",
@@ -632,20 +658,173 @@ export const PLATFORMS: Platform[] = [
   {
     slug: "booking",
     name: "Booking.com",
+    endpointCount: 4,
+    social: false,
+    category: "commerce",
+    description:
+      "Booking.com stays — property search for a destination and stay (dates, adults, children, rooms), a property's full card, its rooms and rates for a stay, and its guest reviews (free row labels, metered `label` presets).",
+  },
+  {
+    slug: "zillow",
+    name: "Zillow",
     endpointCount: 3,
     social: false,
     category: "commerce",
     description:
-      "Booking.com stays — property search for a destination and stay (dates, adults, children, rooms), a property's full card, and its guest reviews (free row labels, metered `label` presets).",
+      "Zillow homes — listing search, a home with its price and tax history (agent, parcel, open houses, price cuts, schools, floor plans and RESO facts), and region and address lookup. 1 credit each.",
   },
   {
-    slug: "bing",
-    name: "Bing",
+    slug: "redfin",
+    name: "Redfin",
+    endpointCount: 2,
+    social: false,
+    category: "commerce",
+    description:
+      "Redfin homes — listing search that walks to your `limit` with photos and descriptions, and a home with its price and tax history (MLS number, price per square foot; detail groups behind opt-in `include=details`).",
+  },
+  {
+    slug: "realtor",
+    name: "Realtor.com",
+    endpointCount: 2,
+    social: false,
+    category: "commerce",
+    description:
+      "Realtor.com homes for sale or rent — listings from any Realtor.com search link (city, ZIP, neighborhood or rentals, with its filters), and a single home with its description and photo gallery. 1 credit each.",
+  },
+  {
+    slug: "apartments",
+    name: "Apartments.com",
+    endpointCount: 2,
+    social: false,
+    category: "commerce",
+    description:
+      "Apartments.com rentals — rental search and a building's full card with its units. 1 credit each.",
+  },
+  {
+    slug: "homes",
+    name: "Homes.com",
+    endpointCount: 1,
+    social: false,
+    category: "commerce",
+    description:
+      "Homes.com — a single home by link: coordinates, full description, photo gallery, price, status, beds and baths. 1 credit.",
+  },
+  {
+    slug: "yandex",
+    name: "Yandex",
+    endpointCount: 2,
+    social: false,
+    category: "utility",
+    description:
+      "Yandex web search (10 results a page for up to 10 pages, by Yandex site, language and time range) and Yandex Images (30 a page, colour, type, file type and aspect filters). 1 credit each.",
+  },
+  {
+    slug: "steam",
+    name: "Steam",
+    endpointCount: 2,
+    social: false,
+    category: "commerce",
+    description:
+      "The Steam store — store search and an app by id (price with the pre-discount price on sale, availability, screenshots, feature categories). 1 credit each.",
+  },
+  {
+    slug: "stackoverflow",
+    name: "Stack Overflow",
     endpointCount: 4,
     social: false,
     category: "utility",
     description:
-      "Bing web search — the first results page for a query (market, country, language, safe search, time range, device), a domain's rank up to 200 deep, Bing Videos, and search suggestions for a partial query.",
+      "Stack Overflow — question search, a question, its answers, and its comments. 1 credit each.",
+  },
+  {
+    slug: "yahoo",
+    name: "Yahoo Search",
+    endpointCount: 1,
+    social: false,
+    category: "utility",
+    description:
+      "Yahoo web search — organic results one page at a time (position, title, link, domain, snippet, date when shown), by country and safe search, cursor-paged. 1 credit a page.",
+  },
+  {
+    slug: "baidu",
+    name: "Baidu",
+    endpointCount: 1,
+    social: false,
+    category: "utility",
+    description:
+      "Baidu web search (China) — organic results 10, 20 or 50 a page, as deep as Baidu's 750th result (position, title, link, domain, snippet, date when shown). 1 credit a page.",
+  },
+  {
+    slug: "wikipedia",
+    name: "Wikipedia",
+    endpointCount: 2,
+    social: false,
+    category: "utility",
+    description:
+      "Wikipedia — article search and an article as plain text. 1 credit each.",
+  },
+  {
+    slug: "npm",
+    name: "npm Registry",
+    endpointCount: 2,
+    social: false,
+    category: "utility",
+    description:
+      "The npm registry — package search and a package version (licence, repository, maintainers, dependencies). 1 credit each.",
+  },
+  {
+    slug: "pypi",
+    name: "PyPI",
+    endpointCount: 1,
+    social: false,
+    category: "utility",
+    description:
+      "PyPI — a Python project release (version, requirements, files, links). 1 credit.",
+  },
+  {
+    slug: "ikea",
+    name: "IKEA",
+    endpointCount: 1,
+    social: false,
+    category: "commerce",
+    description:
+      "IKEA US product search in IKEA's own order, 24 a page for up to 100 pages: name, type, colour, link, images and price in US dollars. 1 credit a page.",
+  },
+  {
+    slug: "kroger",
+    name: "Kroger",
+    endpointCount: 1,
+    social: false,
+    category: "commerce",
+    description:
+      "Kroger grocery product search — the first 24 products for a keyword (UPC, name, brand, description, images, price with the regular price on sale), optionally for one store. 1 credit.",
+  },
+  {
+    slug: "sprouts",
+    name: "Sprouts",
+    endpointCount: 2,
+    social: false,
+    category: "commerce",
+    description:
+      "Sprouts Farmers Market — product search and a product by link. 1 credit each.",
+  },
+  {
+    slug: "bestbuy",
+    name: "Best Buy",
+    endpointCount: 1,
+    social: false,
+    category: "commerce",
+    description:
+      "Best Buy — a product by link (price with the regular price on sale, SKU, store pickup state with `store_id`). 1 credit.",
+  },
+  {
+    slug: "idealo",
+    name: "idealo Italy",
+    endpointCount: 2,
+    social: false,
+    category: "commerce",
+    description:
+      "idealo Italy price comparison — product search and a product with every shop offer. 1 credit each.",
   },
   {
     slug: "duckduckgo",

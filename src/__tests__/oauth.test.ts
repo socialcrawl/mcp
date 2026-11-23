@@ -164,7 +164,6 @@ describe("lazy sign-in: which anonymous requests need an account", () => {
 
 describe("oauthConfigFromEnv", () => {
   const FULL = {
-    SOCIALCRAWL_OAUTH: "1",
     SOCIALCRAWL_OAUTH_RESOURCE: "https://mcp.socialcrawl.dev/mcp",
     SOCIALCRAWL_OAUTH_ISSUER: "https://auth.socialcrawl.dev",
     SOCIALCRAWL_OAUTH_JWKS_URL: "https://auth.socialcrawl.dev/.well-known/jwks.json",
@@ -172,27 +171,52 @@ describe("oauthConfigFromEnv", () => {
     SOCIALCRAWL_OAUTH_KEY_LOOKUP_SECRET: "lookup-secret",
   };
 
-  it("is off unless SOCIALCRAWL_OAUTH=1", () => {
+  it("is off without the key-lookup secret, the one value only the owner holds", () => {
     expect(oauthConfigFromEnv({})).toBeUndefined();
-    expect(oauthConfigFromEnv({ ...FULL, SOCIALCRAWL_OAUTH: "0" })).toBeUndefined();
-    expect(oauthConfigFromEnv({ ...FULL, SOCIALCRAWL_OAUTH: "" })).toBeUndefined();
+    expect(oauthConfigFromEnv({ ...FULL, SOCIALCRAWL_OAUTH_KEY_LOOKUP_SECRET: "" })).toBeUndefined();
+    expect(oauthConfigFromEnv({ ...FULL, SOCIALCRAWL_OAUTH_KEY_LOOKUP_SECRET: "  " })).toBeUndefined();
   });
 
-  it("builds a resource-server config when every variable is set", () => {
-    const config = oauthConfigFromEnv(FULL);
+  it("is on with the secret alone, pointed at the production authorization server", () => {
+    // No behaviour switch: setting the secret is what turns OAuth on, and the
+    // public URLs default to production, so the owner sets one value.
+    const config = oauthConfigFromEnv({ SOCIALCRAWL_OAUTH_KEY_LOOKUP_SECRET: "lookup-secret" });
     expect(config).toBeDefined();
     expect(config!.resource.href).toBe("https://mcp.socialcrawl.dev/mcp");
-    expect(config!.issuer).toBe("https://auth.socialcrawl.dev");
+    expect(config!.issuer).toBe("https://www.socialcrawl.dev");
     expect(typeof config!.verifier.verifyAccessToken).toBe("function");
     expect(typeof config!.resolveApiKey).toBe("function");
   });
 
-  it("fails fast, naming the variable, when the flag is on but configuration is missing", () => {
-    for (const name of Object.keys(FULL).filter((k) => k !== "SOCIALCRAWL_OAUTH")) {
-      const env: Record<string, string | undefined> = { ...FULL };
-      delete env[name];
-      expect(() => oauthConfigFromEnv(env)).toThrow(name);
+  it("calls the codebase's key-lookup route by default", async () => {
+    const calls: string[] = [];
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      calls.push(String(input instanceof Request ? input.url : input));
+      return new Response(JSON.stringify({ error: "not_found" }), { status: 404 });
+    }) as typeof fetch;
+    try {
+      const config = oauthConfigFromEnv({ SOCIALCRAWL_OAUTH_KEY_LOOKUP_SECRET: "lookup-secret" })!;
+      await config.resolveApiKey({
+        token: "t",
+        clientId: "https://claude.ai/oauth",
+        scopes: ["socialcrawl:read"],
+        extra: { sc_api_key_ref: "ref_1", sub: "user_1" },
+      });
+    } finally {
+      globalThis.fetch = realFetch;
     }
+    expect(calls[0]).toBe("https://www.socialcrawl.dev/api/mcp/key-lookup");
+  });
+
+  it("lets every public URL be overridden, for a local authorization server", () => {
+    const config = oauthConfigFromEnv(FULL);
+    expect(config!.resource.href).toBe("https://mcp.socialcrawl.dev/mcp");
+    expect(config!.issuer).toBe("https://auth.socialcrawl.dev");
+  });
+
+  it("fails fast when the old SOCIALCRAWL_OAUTH=1 switch is set without the secret", () => {
+    expect(() => oauthConfigFromEnv({ SOCIALCRAWL_OAUTH: "1" })).toThrow("SOCIALCRAWL_OAUTH_KEY_LOOKUP_SECRET");
   });
 
   it("SECURITY: refuses plain-http issuer, JWKS or lookup URLs except on localhost", () => {

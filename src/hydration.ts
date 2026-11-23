@@ -225,6 +225,9 @@ export function describeLane(lane: HydrationLane): string {
           : ""
       })`
     : `up to ${lane.maxItems} row${lane.maxItems === 1 ? "" : "s"}`;
+  if (lane.creditsPerItem === 0) {
+    return `\`${lane.param}=${lane.token}\` → joins each row to ${siblingRef(lane, { alwaysMethod: true })} — free (no extra credit, nothing held), ${cap}.`;
+  }
   const rate = lane.batch
     ? `${lane.creditsPerItem}cr per row filled, never more than ${lane.batch.creditCap} per ${lane.batch.size} rows`
     : `${lane.creditsPerItem}cr per row filled`;
@@ -261,11 +264,26 @@ export function explainHydration(e: Endpoint): string[] {
       `- Sending both \`${c.lane.token}\` and \`${c.by.token}\` is priced as \`${c.by.token}\` alone — its lookup already fills ${c.lane.fills.map((f) => `\`${f}\``).join(", ")}.`,
     );
   }
-  lines.push(
-    `**What you are actually charged:** the ceiling (${e.pricing.cost}cr base + ${total}cr for every join = ${e.pricing.cost + total}cr) is held up front, then ` +
-      `${lanes[0].creditsPerItem}cr is KEPT per row a fresh sibling lookup filled and every other slot is refunded. ` +
-      `Rows served from the sibling's cache are free, rows it could not fill are refunded, and a page that joined in full is cached whole — an immediate repeat is 0 credits.`,
-  );
+  // Each lane's own rate: a free join (facebook/profile include=details) holds
+  // nothing, and on a mixed endpoint (linkedin/company) the paid lane's rate
+  // must not be read as applying to the free one.
+  const paid = lanes.filter((l) => l.creditsPerItem > 0);
+  const free = lanes.filter((l) => l.creditsPerItem === 0);
+  const freeNote = free.length > 0 ? ` ${free.map((l) => `\`${l.param}=${l.token}\``).join(", ")} ${free.length === 1 ? "is" : "are"} free: no extra credit is held or kept.` : "";
+  if (paid.length === 0) {
+    lines.push(`**What you are actually charged:** the base ${e.pricing.cost}cr only; every join here costs no extra credit.${freeNote}`);
+  } else {
+    const rates = [...new Set(paid.map((l) => l.creditsPerItem))];
+    const kept =
+      rates.length === 1
+        ? `${rates[0]}cr is KEPT per row a fresh sibling lookup filled`
+        : `each lane KEEPS its own rate per row a fresh sibling lookup filled (${paid.map((l) => `\`${l.token}\` ${l.creditsPerItem}cr`).join(", ")})`;
+    lines.push(
+      `**What you are actually charged:** the ceiling (${e.pricing.cost}cr base + ${total}cr for every paid join = ${e.pricing.cost + total}cr) is held up front, then ` +
+        `${kept} and every other slot is refunded. ` +
+        `Rows served from the sibling's cache are free, rows it could not fill are refunded, and a page that joined in full is cached whole — an immediate repeat is 0 credits.${freeNote}`,
+    );
+  }
   lines.push(
     `**Reading the result:** \`data.hydration\` reports \`rows\`, \`looked_up\`, \`filled\`, \`cached\`, \`unfilled\`, \`credits_held\`, \`extra_credits\` (what was kept) and \`ms\`. ` +
       `If nothing filled you get \`_warnings: ["${lanes[0].warnings.unavailable}"]\`; if only some rows filled, \`["${lanes[0].warnings.partial}"]\`. The envelope's \`credits_used\` is always the real charge.`,

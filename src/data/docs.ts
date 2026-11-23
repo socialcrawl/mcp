@@ -244,6 +244,8 @@ function buildPricingDoc(): string {
     "",
     "Cache hits, idempotent replays, empty results (404 RESOURCE_NOT_FOUND or 200 `{items:[]}`), upstream errors (502), circuit-breaker rejections (503), internal errors (500), deadline 504s, and `GET /v1/credits/{balance,transactions}` all cost 0 credits — see the `credits` topic.",
     "",
+    "**Reading a live quote (`GET /v1/utility/estimate`, behind `socialcrawl_estimate`).** `hold` is the most the request can bill — every page of a walk, legs that bill themselves, a run's `max_credits` — so gate on it. `upfront_hold` is what is deducted when the call starts (one page of a walk; equal to `hold` on a plain call), and `quote_basis` is one sentence saying why the two differ. Before 21/11/2026 `hold` meant the up-front deduction. `utility/find` rows add `credits_ceiling` (the most one call costs once its price-moving params are set) and `ceiling_params` (which ones).",
+    "",
     `## Free endpoints (${free.length})`,
     "",
     free.map((e) => `\`${e.method === "GET" ? "" : `${e.method} `}/v1/${e.platform}/${e.resource}\``).join(" · "),

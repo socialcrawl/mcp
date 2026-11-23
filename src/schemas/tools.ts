@@ -163,8 +163,12 @@ export const AccountInputSchema = z.object({
   request_id: z.string().optional().describe("One request's receipts."),
   from: z.string().optional(),
   to: z.string().optional(),
-  group_by: z.enum(["api_key", "day", "api_key,day"]).optional(),
+  group_by: z
+    .string()
+    .regex(/^(api_key|day|endpoint|tag)(,(api_key|day|endpoint|tag))*$/, "group_by is a comma list of api_key, day, endpoint, tag")
+    .optional(),
   api_key_id: z.string().optional(),
+  tag: z.string().optional().describe("transactions: receipts with this x-client-tag."),
 }).strict();
 
 export const ManageInputSchema = z.object({
@@ -173,7 +177,7 @@ export const ManageInputSchema = z.object({
     .string()
     .min(1)
     .describe(
-      "monitors: create|list|get|runs|timeseries|export|pause|resume|delete. cohorts: create|add_members|estimate_cost|query|query_*|get|delete. web: scrape|search|map|extract|crawl|batch_scrape|agent|crawl_preview|job_*|monitor_*|session_*. jobs: submit|list|get. run_* = list|get|export|legs|cancel|resume|more. discover: run_*|schedule_*|follow. search_runs: run_*|run_include|watch_*|follow. creator_runs: run_*|run_save|follow. review_history: get. events: feed|ack|endpoint_*.",
+      "monitors: create|list|get|runs|timeseries|export|pause|resume|update|delete. cohorts: create|add_members|estimate_cost|query|query_*|get|delete. web: scrape|search|map|extract|crawl|batch_scrape|agent|crawl_preview|job_*|monitor_*|session_*. jobs: submit|list|get. run_* = list|get|export|legs|cancel|resume|more. discover: run_*|schedule_*|input_*|follow. search_runs: run_*|run_include|watch_*|follow. creator_runs: run_*|run_save|follow. review_history: get|bulk_get|bulk_cancel. events: feed|ack|endpoint_*.",
     ),
   id: z.string().optional().describe("Resource id (events: consumer name)."),
   input: z
@@ -210,9 +214,9 @@ export const CheckBalanceInputSchema = z.object({
 
 export const MonitorsInputSchema = z.object({
   action: z
-    .enum(["create", "list", "get", "runs", "timeseries", "export", "pause", "resume", "delete"])
+    .enum(["create", "list", "get", "runs", "timeseries", "export", "pause", "resume", "update", "delete"])
     .describe(
-      "Monitor operation: 'create' a scheduled monitor, 'list' your monitors, 'get' one, 'runs' for its run history, 'timeseries' for its metric series, 'export' its stored numbers as CSV or NDJSON, 'pause'/'resume' it, or 'delete' it.",
+      "Monitor operation: 'create' a scheduled monitor, 'list' your monitors, 'get' one, 'runs' for its run history, 'timeseries' for its metric series, 'export' its stored numbers as CSV or NDJSON, 'pause'/'resume' it, 'update' its monthly cap or email digest, or 'delete' it.",
     ),
   id: z
     .string()
@@ -314,6 +318,22 @@ export const MonitorsInputSchema = z.object({
     .describe("timeseries: comma-separated metric keys to project (defaults to all stable computed keys)."),
   row: z.string().optional().describe("timeseries (track monitors): comma-separated row ids to keep in the per-row series."),
   format: z.enum(["csv", "ndjson"]).optional().describe("export: 'csv' (default) or 'ndjson'."),
+  shape: z
+    .enum(["long", "rows"])
+    .optional()
+    .describe("export: 'long' (default: one line per run, row and metric) or 'rows' (one line per run and row, a column per metric, run_at_utc as DD/MM/YYYY HH:mm)."),
+  max_credits_per_month: z
+    .number()
+    .int()
+    .min(1)
+    .max(10_000_000)
+    .nullable()
+    .optional()
+    .describe("create/update/pause/resume: the most the monitor may bill in a calendar month (UTC); the run that would pass it is skipped unbilled and the monitor pauses with paused_because monthly_cap until the 1st. null (update) removes it. Refused below one run's price and on recipes whose sources bill themselves."),
+  email_digest: z
+    .enum(["off", "daily"])
+    .optional()
+    .describe("create/update/pause/resume: 'daily' emails a digest of the runs and keeps the monitor running when its webhook fails; 'off' (default)."),
 }).strict();
 
 export const WebInputSchema = z.object({

@@ -151,7 +151,8 @@ describe("socialcrawl_pricing platform table", () => {
 
 describe("socialcrawl_pricing list", () => {
   it("respects a budget ceiling using the metered worst case", () => {
-    const out = pricing({ action: "list", maxCost: 1, limit: 200 });
+    // Narrowed to two platforms: 360+ endpoints fit a 1-credit budget, more than one page.
+    const out = pricing({ action: "list", maxCost: 1, limit: 200, search: "profile" });
     // prism/comments floors at 2cr and can reach 200cr — it must not appear in
     // a 1-credit budget just because its base cost is 1.
     expect(out).not.toContain("/v1/prism/comments");

@@ -115,7 +115,9 @@ const FOLLOWABLE: RegExp[] = [
   new RegExp(`^/v1/(search/everywhere|prism/creators)/runs/run_${ID}(/legs|/results\\.jsonl)?$`),
   /^\/v1\/search\/everywhere\/watches$/,
   /^\/v1\/search\/everywhere\/watches\/[A-Za-z0-9_-]{1,80}$/,
-  new RegExp(`^/v1/(trustpilot|tripadvisor)/reviews/history/job_${ID}$`),
+  new RegExp(`^/v1/(trustpilot|tripadvisor|google/business|yelp/business)/reviews/history/job_${ID}$`),
+  // Bulk review jobs: the read only; its /cancel is a POST and stays refused.
+  new RegExp(`^/v1/prism/reviews/bulk/job_${ID}$`),
   /^\/v1\/events$/,
   /^\/v1\/webhook-endpoints$/,
   new RegExp(`^/v1/webhook-endpoints/we_${ID}(/attempts)?$`),

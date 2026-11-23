@@ -1,4 +1,5 @@
 import { makeRequest } from "../client.js";
+import { clientTagOf } from "../client-tag.js";
 import type { ApiContext } from "../context.js";
 import { sessionTotal } from "../session-spend.js";
 import { errorFromText, structureEnvelope, summaryLine } from "../result.js";
@@ -20,10 +21,12 @@ export interface CheckBalanceParams {
   from?: string;
   /** usage: last UTC day (YYYY-MM-DD), default today. A range covers at most 92 days. */
   to?: string;
-  /** usage: `api_key`, `day`, or `api_key,day` (default). */
-  groupBy?: "api_key" | "day" | "api_key,day";
+  /** usage: any comma-separated mix of `api_key`, `day`, `endpoint`, `tag` (default `api_key,day`). */
+  groupBy?: string;
   /** usage: scope to one API key id. */
   apiKeyId?: string;
+  /** transactions: only receipts carrying this `x-client-tag` (last 92 days). */
+  tag?: string;
 }
 
 /**
@@ -82,6 +85,14 @@ export async function checkBalanceStructured(
     if (params.limit !== undefined) query.limit = String(params.limit);
     if (params.cursor) query.cursor = params.cursor;
     if (params.requestId) query.request_id = params.requestId;
+    if (params.tag !== undefined) {
+      const tag = clientTagOf(params.tag);
+      if (!tag) {
+        const text = `Error: Invalid parameter value(s): \`tag\` "${params.tag}". A tag is 1-64 letters, digits, '.', '_', ':' or '-'. Nothing was sent or charged.`;
+        return { text, structured: errorFromText(text) };
+      }
+      query.tag = tag;
+    }
 
     const response = await makeRequest(ctx, {
       platform: "meta",

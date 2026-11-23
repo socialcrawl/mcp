@@ -11,12 +11,18 @@ describe("npm package contents", () => {
     expect(pkg.files).toContain("!dist/__tests__");
   });
 
-  it("is version 2.2.0, the same everywhere it is stated", async () => {
-    expect(pkg.version).toBe("2.2.0");
+  it("is version 2.3.0, the same everywhere it is stated", async () => {
+    expect(pkg.version).toBe("2.3.0");
     const server = JSON.parse(readFileSync(new URL("../../server.json", import.meta.url), "utf8")) as { version: string; packages: Array<{ version: string }> };
-    expect(server.version).toBe("2.2.0");
-    expect(server.packages.map((p) => p.version)).toEqual(["2.2.0"]);
+    expect(server.version).toBe("2.3.0");
+    expect(server.packages.map((p) => p.version)).toEqual(["2.3.0"]);
     const { SERVER_VERSION } = await import("../constants.js");
-    expect(SERVER_VERSION).toBe("2.2.0");
+    expect(SERVER_VERSION).toBe("2.3.0");
+  });
+
+  it("keeps server.json within the MCP Registry's limits (description ≤ 100 chars)", () => {
+    // The registry refuses a longer description with a 422 at publish time.
+    const server = JSON.parse(readFileSync(new URL("../../server.json", import.meta.url), "utf8")) as { description: string };
+    expect(server.description.length).toBeLessThanOrEqual(100);
   });
 });

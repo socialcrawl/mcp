@@ -82,7 +82,12 @@ async function single(ctx: ApiContext, input: EstimateParams, e: Endpoint): Prom
         endpoint: id,
         method: e.method,
         valid: data.valid !== false,
+        // API-205 (21/11/2026): `hold` is the most the call can bill (every
+        // page of a walk, legs that bill themselves); `upfront_hold` is what is
+        // deducted when it starts; `quote_basis` says why they differ.
         hold,
+        ...(num(data.upfront_hold) !== undefined ? { upfront_hold: data.upfront_hold } : {}),
+        ...(typeof data.quote_basis === "string" ? { quote_basis: data.quote_basis } : {}),
         ...(num(data.expected_min) !== undefined ? { expected_min: data.expected_min } : {}),
         ...(num(data.expected_max) !== undefined ? { expected_max: data.expected_max } : {}),
         ...(typeof data.unit === "string" ? { unit: data.unit } : {}),
@@ -184,9 +189,14 @@ function walkWarnings(warnings: string[], walk?: { pages: number; per: string })
 }
 
 function renderApi(q: Record<string, unknown>, warnings: string[]): string {
+  const hold = Number(q.hold);
+  const upfront = q.upfront_hold === undefined ? undefined : Number(q.upfront_hold);
   const lines = [
-    `Quote for ${String(q.endpoint)} (API): holds ${String(q.hold)} credits${q.pages !== undefined ? ` (${String(q.pages)} pages)` : ""}${q.expected_min !== undefined ? `; expect ${String(q.expected_min)}-${String(q.expected_max)} after refunds` : ""}.`,
+    `Quote for ${String(q.endpoint)} (API): can bill at most ${String(q.hold)} credit${hold === 1 ? "" : "s"}${q.pages !== undefined ? ` (${String(q.pages)} pages)` : ""}${
+      upfront !== undefined && upfront !== hold && q.pages === undefined ? `, ${upfront} deducted when it starts` : ""
+    }${q.expected_min !== undefined ? `; expect ${String(q.expected_min)}-${String(q.expected_max)} after refunds` : ""}.`,
   ];
+  if (typeof q.quote_basis === "string") lines.push(`Basis: ${q.quote_basis}`);
   if (q.valid === false) {
     const r = q.rejection as Record<string, unknown> | undefined;
     lines.push(`The API would refuse this call${r?.message ? `: ${String(r.message)}` : ""}. Nothing would be billed.`);

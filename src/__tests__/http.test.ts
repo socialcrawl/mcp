@@ -8,6 +8,7 @@ import { buildApp } from "../app.js";
 interface UpstreamHit {
   path: string;
   apiKey: string | undefined;
+  clientTag: string | undefined;
 }
 
 let upstream: Server;
@@ -18,7 +19,11 @@ let mcpUrl: string;
 
 beforeAll(async () => {
   upstream = createHttpServer((req, res) => {
-    hits.push({ path: req.url ?? "", apiKey: req.headers["x-api-key"] as string | undefined });
+    hits.push({
+      path: req.url ?? "",
+      apiKey: req.headers["x-api-key"] as string | undefined,
+      clientTag: req.headers["x-client-tag"] as string | undefined,
+    });
     res.setHeader("Content-Type", "application/json");
     res.end(JSON.stringify({ success: true, data: { balance: 777 }, credits_used: 0, credits_remaining: 777 }));
   });
@@ -92,6 +97,21 @@ describe("Streamable HTTP endpoint", () => {
     const result = await client.callTool({ name: "socialcrawl_account", arguments: {} });
     expect(hits.some((h) => h.apiKey === "sc_int_bearer" && h.path.includes("/v1/credits/balance"))).toBe(true);
     expect(firstText(result)).toContain("777");
+    await client.close();
+  });
+
+  it("passes the caller's x-client-tag through to the API (API-210)", async () => {
+    const client = await connect({ "x-api-key": "sc_int_xkey", "x-client-tag": "crm-sync" });
+    await client.callTool({ name: "socialcrawl_account", arguments: {} });
+    expect(hits.some((h) => h.clientTag === "crm-sync")).toBe(true);
+    await client.close();
+  });
+
+  it("never forwards an x-client-tag that breaks the API's rule", async () => {
+    const client = await connect({ "x-api-key": "sc_int_xkey", "x-client-tag": "has space" });
+    await client.callTool({ name: "socialcrawl_account", arguments: {} });
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits.every((h) => h.clientTag === undefined)).toBe(true);
     await client.close();
   });
 

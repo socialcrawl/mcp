@@ -74,9 +74,12 @@ describe("socialcrawl_manage — the new areas", () => {
       "schedule_pause",
       "schedule_resume",
       "schedule_delete",
+      "input_list",
+      "input_append",
+      "input_delete",
       "follow",
     ]);
-    expect(MANAGE_ACTIONS.review_history).toEqual(["get"]);
+    expect(MANAGE_ACTIONS.review_history).toEqual(["get", "bulk_get", "bulk_cancel"]);
     expect(MANAGE_ACTIONS.events).toEqual([
       "feed",
       "ack",
@@ -184,7 +187,7 @@ describe("SECURITY: ids are checked before any path is built", () => {
     expect(DiscoverInputSchema.safeParse({ action: "run_more", feedback: { accept: Array(101).fill("r") } }).success).toBe(false);
     expect(DiscoverInputSchema.safeParse({ action: "run_get", include: "posts" }).success).toBe(false);
     expect(DiscoverInputSchema.safeParse({ action: "run_get", wait_s: 30 }).success).toBe(false);
-    expect(ReviewHistoryInputSchema.safeParse({ action: "get", job_id: REVIEW_JOB_ID, platform: "yelp" }).success).toBe(false);
+    expect(ReviewHistoryInputSchema.safeParse({ action: "get", job_id: REVIEW_JOB_ID, platform: "amazon" }).success).toBe(false);
     expect(EventsInputSchema.safeParse({ action: "endpoint_get", endpoint_id: WE_ID }).success).toBe(true);
     expect(EventsInputSchema.safeParse({ action: "ack", consumer: "Bad Name" }).success).toBe(false);
     expect(EventsInputSchema.safeParse({ action: "feed", types: ["Discover.Completed"] }).success).toBe(false);

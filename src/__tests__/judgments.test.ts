@@ -274,7 +274,11 @@ describe("discovery: capabilities, plan, listings", () => {
   });
 
   it("shows featured params, judgments and related endpoints in a listing", () => {
-    const out = listEndpoints({ platform: "twitter", search: "search/tweets", detail: "full" });
+    // The full listing pages; read every page (search/tweets alone runs to several).
+    const args = { platform: "twitter", search: "search/tweets", detail: "full" } as const;
+    const first = listEndpoints(args);
+    const pages = Number(/Page 1 of (\d+)/.exec(first)?.[1] ?? 1);
+    const out = [first, ...Array.from({ length: pages - 1 }, (_, i) => listEndpoints({ ...args, page: i + 2 }))].join("\n");
     expect(out).toContain("**Worth knowing:**");
     expect(out).toContain("**Labels (`label=`");
     expect(out).toContain("**Related:**");

@@ -105,7 +105,7 @@ export function createServer(baseCtx: ApiContext, options: ServerOptions = {}): 
     {
       title: "Find the Endpoint for a Task",
       description:
-        `Start here: a task in plain words -> the best endpoints (3 by default) of ${ENDPOINTS.length}, each with the params the task supplies (URLs and @handles resolved), the params still missing, the credit cost and the exact call. With no task it lists platforms, or one platform's endpoints. Free; no key needed.`,
+        `Start here: a task in plain words -> the best endpoints (3 by default) of ${ENDPOINTS.length}, each with the params the task supplies (URLs and @handles resolved), the params still missing, the credit cost and the exact call. Free; no key needed.`,
       inputSchema: withNormalizedArgs(FindInputSchema, "find"),
       outputSchema: FindOutputShape,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
@@ -121,7 +121,7 @@ export function createServer(baseCtx: ApiContext, options: ServerOptions = {}): 
     {
       title: "Endpoint Contract",
       description:
-        "Read before calling: one endpoint's purpose, params, where the rows are and up to 25 response fields, cost rule, paging, latency, timeout, next endpoints and a sample link. id (or platform+resource, path), a platform slug (its endpoints) or a guide topic. Free.",
+        "Read before calling: one endpoint's purpose, params, where the rows are and up to 25 response fields, cost rule, paging, latency, timeout, next endpoints and a sample link. By id, platform+resource or path. Free.",
       inputSchema: withNormalizedArgs(EndpointInputSchema, "endpoint"),
       outputSchema: EndpointOutputShape,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
@@ -137,7 +137,7 @@ export function createServer(baseCtx: ApiContext, options: ServerOptions = {}): 
     {
       title: "Estimate Credit Cost",
       description:
-        "Exact credits before you spend: one call (id, platform+resource or path, plus the params you will send; calls for a job total; items for a walk) or a plan of several calls. Uses the API's estimator when available, else the bundled pricing. A platform slug gives its price table; no id gives the pricing overview. Free.",
+        "Exact credits before you spend: one call (id, platform+resource or path, plus the params you will send; calls for a job total; items for a walk) or a plan of several calls. Uses the API's estimator when available, else the bundled pricing. Free.",
       inputSchema: withNormalizedArgs(EstimateInputSchema, "estimate"),
       outputSchema: EstimateOutputShape,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
@@ -197,7 +197,7 @@ export function createServer(baseCtx: ApiContext, options: ServerOptions = {}): 
     {
       title: "Collect Rows Across Pages",
       description:
-        "Walk a paged endpoint (id, platform+resource or path) to `items` unique rows, the last page or max_credits: cursors supplied, duplicates dropped, stops on a 402, refused free when one page exceeds max_credits. Small results come back whole. result_id (+offset, limit, format) reads a stored result, free. Spends credits.",
+        "Walk a paged endpoint (id, platform+resource or path) to `items` unique rows, the last page or max_credits: cursors supplied, duplicates dropped, stops on a 402, refused free when one page exceeds max_credits. Small results come back whole. Spends credits.",
       inputSchema: withNormalizedArgs(CollectInputSchema, "collect"),
       outputSchema: CollectOutputShape,
       annotations: {
@@ -230,7 +230,7 @@ export function createServer(baseCtx: ApiContext, options: ServerOptions = {}): 
     {
       title: "Account and Service Status",
       description:
-        "Free: balance (default, with this session's spend), transactions (ledger), usage (per key per day; from/to YYYY-MM-DD, ≤92 days), status (health; check before retrying a 502/503), freshness (vs live catalogue), notifications (inbox).",
+        "Free: balance (default, with this session's spend), transactions (ledger), usage (by api_key, day, endpoint or tag; ≤92 days), status (health; check before retrying a 502/503), freshness (vs live catalogue), notifications (inbox).",
       inputSchema: withNormalizedArgs(AccountInputSchema, "account"),
       outputSchema: AccountOutputShape,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
@@ -245,6 +245,7 @@ export function createServer(baseCtx: ApiContext, options: ServerOptions = {}): 
         to: params.to,
         group_by: params.group_by,
         api_key_id: params.api_key_id,
+        tag: params.tag,
         unread: params.unread,
         kind: params.kind,
       });

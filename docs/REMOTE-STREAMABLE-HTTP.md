@@ -392,8 +392,15 @@ Discovery tools work with no key, so you can explore before signing up.
 
 ## 10a. OAuth (preview)
 
-> **Status: preview, off by default.** Set `SOCIALCRAWL_OAUTH=1` to turn it on.
-> With the flag off, every behaviour in this guide is unchanged.
+> **Status (17/11/2026, ONB-01): on whenever `SOCIALCRAWL_OAUTH_KEY_LOOKUP_SECRET`
+> is set, off otherwise.** There is no `SOCIALCRAWL_OAUTH=1` switch any more, and
+> the variable is ignored, except that `SOCIALCRAWL_OAUTH=1` without the secret
+> still stops the process at boot and names the secret. Without the secret, every
+> behaviour in this guide is unchanged. Environment variables hold secrets here,
+> never behaviour switches. The key header (`Authorization: Bearer sc_...` or
+> `x-api-key`) keeps working when OAuth is on. The hosted server answered
+> `initialize` with version 2.2.0 on 16/11/2026 but was not in OAuth mode yet
+> (the protected-resource metadata returned 404).
 >
 > **08/10/2026 (DX-059):** the authorization server and the key-lookup endpoint
 > now exist in the `codebase/` monorepo, in-tree and not deployed:
@@ -406,6 +413,17 @@ Discovery tools work with no key, so you can explore before signing up.
 > `SOCIALCRAWL_OAUTH_KEY_LOOKUP_URL=https://www.socialcrawl.dev/api/mcp/key-lookup`,
 > `SOCIALCRAWL_OAUTH_ALGORITHMS=ES256`. The deploy order is in the backend
 > defect log entry DX-059 (`docs/features/API/SOCIAL-API-BACKEND.md`).
+>
+> **17/11/2026 (ONB-01):** the three public URLs and the resource URL now
+> default to those production values (`SOCIALCRAWL_OAUTH_RESOURCE` defaults to
+> `https://mcp.socialcrawl.dev/mcp`), and each can still be overridden, for
+> example to point at a local authorization server. The lookup secret is no
+> longer a value the owner invents: the backend derives it from
+> `API_KEY_ENCRYPTION_KEY` with HKDF-SHA256, and the owner prints it with
+> `pnpm --filter @repo/social-api mcp:key-lookup-secret` in the `codebase/`
+> monorepo. Switching OAuth on is therefore one value: set that output as
+> `SOCIALCRAWL_OAUTH_KEY_LOOKUP_SECRET` on the Railway MCP service and
+> redeploy it, after the backend has deployed.
 
 claude.ai custom connectors and the connector directory only talk to remote MCP
 servers that follow the MCP authorization spec (revision 2026-07-28). In that
@@ -414,12 +432,12 @@ It names its authorization server, checks the tokens it is handed, and refuses
 the rest. This section covers what the MCP server does, and what the owner has
 to provide so it can work: an authorization server and one backend endpoint.
 
-### What the server does when the flag is on
+### What the server does when OAuth is on
 
 | Request | Response |
 |---|---|
 | `GET /.well-known/oauth-protected-resource/mcp` (and the root `/.well-known/oauth-protected-resource`) | RFC 9728 metadata: `resource`, `authorization_servers: [<issuer>]`, `scopes_supported`, `bearer_methods_supported: ["header"]` |
-| `POST /mcp` with no credentials: `initialize`, `tools/list`, other non-call methods, and a `tools/call` of a free discovery tool (`find`, `endpoint`, `estimate`, and the 1.x `list_platforms`, `list_endpoints`, `pricing`, `discover`, `get_docs`) | Served anonymously, exactly as with the flag off (lazy authentication) |
+| `POST /mcp` with no credentials: `initialize`, `tools/list`, other non-call methods, and a `tools/call` of a free discovery tool (`find`, `endpoint`, `estimate`, and the 1.x `list_platforms`, `list_endpoints`, `pricing`, `discover`, `get_docs`) | Served anonymously, exactly as with OAuth off (lazy authentication) |
 | `POST /mcp` with no credentials: a `tools/call` of any tool that needs an account (`account`, `request`, `collect`, `manage`, and the 1.x `check_balance`, `web`, `monitors`, `cohorts`), an unknown tool, or a body Express did not parse as JSON | `401`, `WWW-Authenticate: Bearer resource_metadata="<…/oauth-protected-resource/mcp>", scope="socialcrawl:read socialcrawl:spend socialcrawl:manage"`, sent before the SDK runs, so no tool executes |
 | `POST /mcp` with `Authorization: Bearer <JWT>` | Verified locally against the JWKS: signature (alg allow-list), header `typ` = `at+jwt` (RFC 9068, so another JWT the authorization server signs, such as a Better Auth session JWT, never passes), `iss` = issuer, `aud` contains the resource URL, `exp` present and in the future, and no `cnf` claim (a DPoP-bound token is refused, because proofs are not checked here). Failure → `401 error="invalid_token"`. This applies to every method, free ones included, so an expired token always gets the 401 that makes a client refresh |
 | … valid token, but the `tools/call` needs a scope it lacks | `403`, `WWW-Authenticate: Bearer error="insufficient_scope", scope="<held + needed>", resource_metadata="…"` (the spec's step-up challenge) |
@@ -429,7 +447,7 @@ to provide so it can work: an authorization server and one backend endpoint.
 A Bearer value counts as a JWT when it has three dot-separated base64url parts.
 SocialCrawl API keys (`sc_` + base64url) never contain a dot, so the two never
 collide. **Any other Bearer value is treated as a SocialCrawl API key, even with
-the flag on.** That includes an opaque (non-JWT) OAuth access token. Such a
+OAuth on.** That includes an opaque (non-JWT) OAuth access token. Such a
 value is not verified here. It is forwarded upstream as `x-api-key`, just as
 before, and the SocialCrawl API rejects it. So the authorization server must
 issue JWT access tokens. Opaque tokens and token introspection are not
@@ -442,7 +460,7 @@ reason: the SDK transport accepts any Content-Type that *contains*
 ever run on the body Express actually parsed. As a second guard, a body that is
 not a JSON object or array needs every scope.
 
-Anonymous discovery keeps working when the flag is on. This is the lazy
+Anonymous discovery keeps working when OAuth is on. This is the lazy
 authentication pattern Claude documents
 (<https://claude.com/docs/connectors/building/lazy-authentication>): a user adds
 the connector, browses the free tools with no sign-in, and the first call that
@@ -479,19 +497,19 @@ closed), and a test fails if a registered tool is missing from
 
 ### Environment
 
-| Var | Required with the flag | Meaning |
+| Var | Required | Meaning |
 |---|---|---|
-| `SOCIALCRAWL_OAUTH` | — | `1` turns OAuth on. Any other value, or unset, leaves it off |
-| `SOCIALCRAWL_OAUTH_RESOURCE` | yes | Canonical URL of this endpoint, e.g. `https://mcp.socialcrawl.dev/mcp`. This is the token audience and the RFC 8707 `resource`. No fragment, no trailing slash |
-| `SOCIALCRAWL_OAUTH_ISSUER` | yes | Authorization server issuer, matched exactly against `iss` |
-| `SOCIALCRAWL_OAUTH_JWKS_URL` | yes | The issuer's JWKS. jose caches it and refetches when it sees an unknown `kid` |
-| `SOCIALCRAWL_OAUTH_KEY_LOOKUP_URL` | yes | The backend lookup endpoint (contract below) |
-| `SOCIALCRAWL_OAUTH_KEY_LOOKUP_SECRET` | yes | Shared secret sent to that endpoint as `Authorization: Bearer <secret>` |
+| `SOCIALCRAWL_OAUTH_KEY_LOOKUP_SECRET` | yes, and it is the on switch | Shared secret sent to the lookup endpoint as `Authorization: Bearer <secret>`. OAuth is on when this is set and off when it is not. Print the value with `pnpm --filter @repo/social-api mcp:key-lookup-secret` in the `codebase/` monorepo |
+| `SOCIALCRAWL_OAUTH` | no | Ignored. `1` without the secret still stops the process at boot and names the secret |
+| `SOCIALCRAWL_OAUTH_RESOURCE` | no | Canonical URL of this endpoint. Default `https://mcp.socialcrawl.dev/mcp`. This is the token audience and the RFC 8707 `resource`. No fragment, no trailing slash |
+| `SOCIALCRAWL_OAUTH_ISSUER` | no | Authorization server issuer, matched exactly against `iss`. Default `https://www.socialcrawl.dev` |
+| `SOCIALCRAWL_OAUTH_JWKS_URL` | no | The issuer's JWKS. jose caches it and refetches when it sees an unknown `kid`. Default `https://www.socialcrawl.dev/api/auth/jwks` |
+| `SOCIALCRAWL_OAUTH_KEY_LOOKUP_URL` | no | The backend lookup endpoint (contract below). Default `https://www.socialcrawl.dev/api/mcp/key-lookup` |
 | `SOCIALCRAWL_OAUTH_ALGORITHMS` | no | Comma list of accepted JWS algorithms. Default `RS256,PS256,ES256`. Only `RS256/384/512`, `PS256/384/512` and `ES256/384/512` are allowed. Anything else (HMAC, `none`, `EdDSA`) stops the process at boot |
 
 All URLs must be `https` (plain `http` is accepted only for `localhost` and
-`127.0.0.1`). If the flag is on and a variable is missing or invalid, the
-process refuses to start and the error names the variable.
+`127.0.0.1`). If OAuth is on and a variable is invalid, the process refuses to
+start and the error names the variable.
 
 ### What the owner must provide
 
@@ -545,10 +563,14 @@ Revoking a ref takes effect within 60 s, because of the cache.
 
 ### Setup steps (owner)
 
-1. Stand up the authorization server and the lookup endpoint above. Choose a
-   long random lookup secret and store it on both sides.
-2. Deploy the MCP server with `SOCIALCRAWL_OAUTH=1` and the five required variables
-   (plus the usual `MCP_ALLOWED_HOSTS`, `MCP_TRUST_PROXY=1`).
+1. Deploy the `codebase/` monorepo, which holds the authorization server and the
+   lookup endpoint above. The lookup secret is derived there from
+   `API_KEY_ENCRYPTION_KEY`, so nothing new is set on Vercel.
+2. Print the secret with `pnpm --filter @repo/social-api mcp:key-lookup-secret`
+   (it reads `apps/web/.env` and prints the value only after production's
+   key-lookup route has accepted it), set
+   it as `SOCIALCRAWL_OAUTH_KEY_LOOKUP_SECRET` on the Railway MCP service, and
+   redeploy that service (plus the usual `MCP_ALLOWED_HOSTS`, `MCP_TRUST_PROXY=1`).
 3. Check it:
    ```bash
    curl -s https://mcp.socialcrawl.dev/.well-known/oauth-protected-resource/mcp
@@ -573,9 +595,11 @@ over real HTTP: a local JWKS host, lookup backend and upstream).
 ## 11. What's intentionally NOT here (deferred)
 
 - **Turning OAuth on in production.** The MCP side (resource server, lazy 401
-  challenge, scopes) ships as a preview behind `SOCIALCRAWL_OAUTH=1`, and the
-  authorization server and lookup endpoint are built in the `codebase/`
-  monorepo (DX-059, 08/10/2026). Neither is deployed yet. See
+  challenge, scopes) turns on when `SOCIALCRAWL_OAUTH_KEY_LOOKUP_SECRET` is
+  set, and the authorization server and lookup endpoint are built in the
+  `codebase/` monorepo (DX-059, 08/10/2026). As of 16/11/2026 the hosted server
+  is not in OAuth mode and the backend change that derives the secret is not
+  deployed. See
   [§10a](#10a-oauth-preview). Until both are live, header auth is the way.
 - **The actual cloud deployment.** The container host, DNS (`mcp.socialcrawl.dev`
   CNAME), TLS, and publishing the registry entry are a manual ops checklist

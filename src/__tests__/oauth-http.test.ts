@@ -380,12 +380,13 @@ describe("logging", () => {
   });
 });
 
-describe("flag off (default)", () => {
+describe("off by default (no key-lookup secret)", () => {
   let offServer: Server;
   let offUrl: string;
 
   beforeAll(async () => {
     delete process.env.SOCIALCRAWL_OAUTH;
+    delete process.env.SOCIALCRAWL_OAUTH_KEY_LOOKUP_SECRET;
     const upstreamUrl = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`;
     offServer = buildApp({ baseUrl: upstreamUrl }).listen(0);
     await new Promise<void>((resolve) => offServer.once("listening", resolve));

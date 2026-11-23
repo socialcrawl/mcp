@@ -29,9 +29,9 @@ export interface AppConfig {
    */
   trustProxy?: number | boolean;
   /**
-   * OAuth 2.1 resource-server mode (preview). Omitted → read from env
-   * (`SOCIALCRAWL_OAUTH=1` + settings, see oauth/config.ts); `null` → off.
-   * Off is the default and leaves every existing behaviour unchanged.
+   * OAuth 2.1 resource-server mode. Omitted → read from env (on when
+   * SOCIALCRAWL_OAUTH_KEY_LOOKUP_SECRET is set, see oauth/config.ts);
+   * `null` → off. The key header keeps working when it is on.
    */
   oauth?: OAuthResourceServerConfig | null;
 }
@@ -133,7 +133,11 @@ export function buildApp(config: AppConfig): express.Express {
   app.post("/mcp", ...mcpGate, async (req, res) => {
     // Stateless: fresh server + transport per request, key bound via closure.
     const resolvedKey = res.locals[RESOLVED_API_KEY] as string | undefined;
-    const ctx = { apiKey: resolvedKey ?? extractApiKey(req.headers), baseUrl };
+    // The caller's own x-client-tag labels its charges (API-210); client.ts
+    // drops one that breaks the API's rule. Never read from process env here.
+    const tagHeader = req.headers["x-client-tag"];
+    const clientTag = typeof tagHeader === "string" ? tagHeader : undefined;
+    const ctx = { apiKey: resolvedKey ?? extractApiKey(req.headers), baseUrl, ...(clientTag ? { clientTag } : {}) };
     const server = createServer(ctx);
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,

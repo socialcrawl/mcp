@@ -4,6 +4,72 @@ All notable changes to `socialcrawl-mcp` are documented here. The format
 loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.0] - 2026-11-23
+
+Re-synced with the backend registry: 75/733 → **95 platforms / 802 endpoints** (UPGRADE-LOG API-106 to API-230). Review history on Google Maps and Yelp, bulk review jobs, stored discover lists, the monitors cap and digest, and the client tag sit outside the registry, so they were written by hand from the route code.
+
+### Added
+
+- **71 endpoints and 20 platforms.**
+  - **New platforms:** Zillow, Redfin, Realtor.com, Apartments.com, Homes.com, Apple Maps, Yahoo, Yandex, Baidu, Wikipedia, Stack Overflow, npm, PyPI, Steam, SoundCloud, IKEA, Kroger, Sprouts, Best Buy and idealo.
+  - **Google:** Maps reviews (`google/business/reviews`, up to 1,000 deep) and an async review history up to 10,000 reviews, contributor reviews, popular times, photos, menu, Images, Patents, AI Overview and autocomplete.
+  - **Jobs:** company boards on Greenhouse, Lever, Ashby and Workday, Google Jobs and Levels.fyi.
+  - **Reviews at scale:** `POST yelp/business/reviews/history` and `POST prism/reviews/bulk` (up to 20,000 Yelp, Tripadvisor, App Store or Google Play items in one job).
+  - **Other new endpoints:** `facebook/group/events`, `telegram/post/comments`, `github/search/repos`, `youtube/channel/search` and `channel/podcasts`, `bing/images` and Bing Shopping, `booking/hotel/rooms`, `amazon/search/suggestions`, `hackernews/stories`, `pinterest/profile`, `spotify/playlist`, `bluesky/user/followers`, `google_play/books/search` and `movies/search`, `naver/ai-overview`.
+- **New and changed params** on 26 endpoints, among them `threads/search` `coverage=full`, `yelp/business/reviews` `limit`/`sort`/`rating`/`language`/`query`/`not_recommended`, `tiktok/ads/top` `include=total`, `g2/reviews` `depth`, `trustpilot/reviews` `url`, `airbnb/search` filters, Indeed filters, `yelp/search` `bbox`, `youtube/search` `features`, `web/scrape` `accept_language`, and `relevant_to` on `reddit/search/comments`, `naver/kin/search` and `naver/brief`.
+- **`socialcrawl_manage` area `review_history`:**
+  - `get` now polls Google Maps (`platform: "google"`) and Yelp (`platform: "yelp"`) jobs as well as Trustpilot and Tripadvisor.
+  - Yelp pages are read while the job runs and follow `next_offset`.
+  - A settled page reports `credits_charged` from `data.job`.
+  - New `bulk_get` and `bulk_cancel` actions for `prism/reviews/bulk` jobs.
+- **`socialcrawl_manage` area `discover`:** `input_list`, `input_append` and `input_delete` for stored author and exclude lists (API-112, API-113). All free.
+- **Monitors:**
+  - `max_credits_per_month` and `email_digest` on create.
+  - New `update` action, which PATCHes the cap (`null` removes it) or the digest. `pause` and `resume` can carry both.
+  - `shape=rows` on `export`.
+- **Client tag (API-210):**
+  - `SOCIALCRAWL_CLIENT_TAG` (stdio), or the caller's own `x-client-tag` header (HTTP), is sent on every call, so this server's charges can be read per tag.
+  - `socialcrawl_account` gains `tag` on transactions and takes any mix of `api_key`, `day`, `endpoint`, `tag` in `group_by`.
+- **The estimate shows both figures (API-205):** `hold` (the most a call can bill) and `upfront_hold` (what is deducted when it starts), with the API's `quote_basis`.
+
+### Changed
+
+- **Prices that moved:**
+  - `include=exact_counts`, `include=account` and `include=availability` are +1, were +2: `tiktok/profile`, `tiktok/post` and `youtube/video` are 1–2, and the TikTok video lists hold page + 10 (1–11 or 1–15).
+  - `yelp/business/reviews` is 1 credit a page (1–5), was 5–9.
+  - `facebook/profile` `include=details` costs no extra credit.
+  - Wider bands: `threads/search` 1–178 (`coverage=full`, 3 credits a post), `tiktok/ads/top` 10–400 (`include=total`), `instagram/search/hashtag` 1–61 (`include=engagement`), `g2/reviews` 5–54, and the Tripadvisor review lanes 1–11.
+  - Newly metered: `reddit/search/comments` 1–5, `naver/kin/search` 1–5, `youtube/channel/community-posts` 1–2.
+- **Free joins are described as free.** `facebook/profile include=details`, `linkedin/company include=related` and `google/ad include=first_shown` no longer read "0cr per row … held up front". On a mixed endpoint (`linkedin/company`) the paid lane's rate is no longer applied to the free one.
+- **Docs topics:**
+  - `errors` adds free answers for wrong input (age-restricted pages, wrong link types, bad date pairs), expired cursors, `breaker_open`, `site_not_supported` and `url_unreachable`, `Retry-After: 30` on 504s and rate-limited Reddit, `error.details` on 429, and the monitors and jobs error envelope.
+  - `pagination` adds how a search that has run out ends (`has_more: false` at 0 credits after a repeated empty cursor; 10 minutes on Facebook post search), sort-bound and portable cursors, and the walk params at their real bounds (`max_pages` 1–50, `max_items`, `max_credits`).
+  - `batch-jobs` adds GET endpoints as jobs (up to 1,000 items), walks that resume inside a job (`data.walk.resumes`, `walk_incomplete`) and `credits_max` at the walk ceiling.
+  - `response-schema` adds `computed.country` on every comment, `comments_disabled`, and `empty_reason_note`.
+  - `credits` adds the client tag. `pricing` explains `hold`, `upfront_hold`, `quote_basis` and `credits_ceiling`.
+  - `discover-runs` covers four review-history platforms, bulk reviews and stored lists, and says runs are kept 30 days.
+  - `monitors` covers the cap, the digest, `paused_because`, the quote's `monthly_cap`/`runs_until_cap`/`would_be_refused`, `shape=rows`, and the per-monitor minute of the hour.
+- **OAuth for claude.ai connectors turns on with one value.**
+  - Setting `SOCIALCRAWL_OAUTH_KEY_LOOKUP_SECRET` switches the resource-server mode on. The issuer, JWKS and key-lookup URLs default to production, and the key header keeps working.
+  - `SOCIALCRAWL_OAUTH=1` alone, without the secret, fails at boot and names the secret.
+- **Trimmed duplicated tool-description prose** to keep `tools/list` under its 5,000-token budget.
+
+### Removed
+
+- `tripadvisor/cruises` (cruise ship search, withdrawn) and `yelp/search/suggestions` (withdrawn). The generator no longer bundles samples for endpoints the registry dropped.
+
+### Held, not published
+
+- **API-074 `include=contacts`** is still held (legal gate open); `src/held-surfaces.ts` strips it.
+- **API-063 `/v1/listening/streams`** still has no MCP surface (owner decision; the skill publishes it).
+
+### Notes
+
+- The same 20 corpus samples still fail the sample gate and ship without a sample (`--exclude-flagged`); the redactor backlog is unchanged since 2.2.0.
+- The registry entry for `POST prism/reviews/bulk` lacks `include=business_full` and `country`, which the route accepts. That is a backend registry gap.
+
+Upgrade-log cursor: API-230 (open: API-027 held, API-063 decide, API-074 held). Registry fingerprint `270ffedde607a5bc95116cff6dc5db7f305609990af355fbb0787c9c6299a295`.
+
 ## [2.2.0] - 2026-11-08
 
 Re-synced with the backend registry: 69/675 → **75 platforms / 733 endpoints** (UPGRADE-LOG API-048 to API-105). The universal-search runs, creator runs, async GET jobs and the notifications inbox sit outside the registry, so they were written by hand from the route code.

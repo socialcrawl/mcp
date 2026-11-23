@@ -181,3 +181,31 @@ describe("socialcrawl_estimate, plan payload details", () => {
     expect(out.structured.plan).toMatchObject({ valid: false, total_hold: 20 });
   });
 });
+
+describe("socialcrawl_estimate after API-205: hold is the most a call can bill", () => {
+  it("carries upfront_hold and quote_basis, and says hold is the ceiling, not the up-front deduction", async () => {
+    stub(200, {
+      success: true,
+      data: {
+        valid: true,
+        hold: 15,
+        upfront_hold: 5,
+        quote_basis: "Priced as sent (max_pages=3): hold is 15 credits, the most this request can bill, because it walks up to 3 pages, each billed as one call; upfront_hold, 5 credits, is what is deducted when it starts.",
+        expected_min: 1,
+        expected_max: 15,
+      },
+    });
+    const out = await estimateStructured(KEYED, { id: "tiktok/profile/videos", params: { handle: "x", max_pages: 3 } });
+    expect(out.structured.quote).toMatchObject({ hold: 15, upfront_hold: 5 });
+    expect((out.structured.quote as Quote).quote_basis).toMatch(/walks up to 3 pages/);
+    expect(out.text).toMatch(/at most 15 credits/);
+    expect(out.text).toMatch(/5 (credits )?(are )?(deducted|held) when it starts/);
+  });
+
+  it("does not repeat an up-front figure equal to the ceiling", async () => {
+    stub(200, { success: true, data: { valid: true, hold: 1, upfront_hold: 1, expected_min: 1, expected_max: 1 } });
+    const out = await estimateStructured(KEYED, { id: "tiktok/profile", params: { handle: "x" } });
+    expect(out.text).toMatch(/at most 1 credit/);
+    expect(out.text).not.toMatch(/when it starts/);
+  });
+});

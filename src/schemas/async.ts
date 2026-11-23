@@ -27,6 +27,8 @@ export const REVIEW_JOB_ID_RE = /^job_[0-9A-Za-z]{8,64}$/;
 export const RUN_ID_RE = /^run_[0-9A-Za-z]{8,64}$/;
 export const SCHEDULE_ID_RE = /^dsch_[0-9A-Za-z]{8,64}$/;
 export const WEBHOOK_ENDPOINT_ID_RE = /^we_[0-9A-Za-z]{8,64}$/;
+/** Stored discover lists (`din_` + nanoid 21; db/schema/discover.ts). */
+export const DISCOVER_INPUT_ID_RE = /^din_[0-9A-Za-z]{8,64}$/;
 /** events/feed.ts CONSUMER_RE. */
 export const CONSUMER_NAME_RE = /^[a-z0-9_-]{1,64}$/;
 /** A type (`discover.completed`), a namespace pattern (`discover.*`) or `*`. */
@@ -47,6 +49,9 @@ export const DISCOVER_ACTIONS = [
   "schedule_pause",
   "schedule_resume",
   "schedule_delete",
+  "input_list",
+  "input_append",
+  "input_delete",
   "follow",
 ] as const;
 
@@ -55,7 +60,7 @@ export const DiscoverInputSchema = z
     action: z
       .enum(DISCOVER_ACTIONS)
       .describe(
-        "DISCOVER RUNS (started with socialcrawl_request on prism/discover): 'run_list', 'run_get' (status + a page of rows; wait_s long-polls), 'run_export' (every row as JSONL), 'run_legs' (the search log), 'run_cancel', 'run_resume', 'run_more'. DISCOVER SCHEDULES (created by prism/discover with a schedule field): 'schedule_list', 'schedule_get', 'schedule_pause', 'schedule_resume', 'schedule_delete'. 'follow' GETs a data.next.* URL a previous answer returned (free reads on the SocialCrawl API only).",
+        "DISCOVER RUNS (started with socialcrawl_request on prism/discover): 'run_list', 'run_get' (status + a page of rows; wait_s long-polls), 'run_export' (every row as JSONL), 'run_legs' (the search log), 'run_cancel', 'run_resume', 'run_more'. DISCOVER SCHEDULES (created by prism/discover with a schedule field): 'schedule_list', 'schedule_get', 'schedule_pause', 'schedule_resume', 'schedule_delete'. STORED LISTS (made with socialcrawl_request on POST prism/discover/inputs): 'input_list', 'input_append' (exclude entries), 'input_delete'. 'follow' GETs a data.next.* URL a previous answer returned (free reads on the SocialCrawl API only).",
       ),
     run_id: z
       .string()
@@ -168,6 +173,18 @@ export const DiscoverInputSchema = z
       .describe(
         "follow (required): a data.next.* URL from a previous answer (status_url, results_url, changes_url, poll_url, a self or attempts URL). It must be on the configured SocialCrawl API and a free read; continue_url (which bills) and POST URLs (resume_url, more_url, ack_url) are refused with the action to use instead.",
       ),
+    // ── stored inputs (inputs-routes.ts) ─────────────────────────────────
+    list_id: z
+      .string()
+      .regex(DISCOVER_INPUT_ID_RE, "list_id is din_ followed by letters and digits (data.exclude_list_id or data.author_list_id)")
+      .optional()
+      .describe("Stored list id (din_…). manage's `id` on input_append and input_delete."),
+    exclude: z
+      .array(z.string().min(1).max(200))
+      .min(1)
+      .max(50_000)
+      .optional()
+      .describe("input_append (required): 1 to 50,000 entries to add to an exclude list (duplicates skipped; a list holds at most 50,000)."),
   })
   .strict();
 
@@ -299,24 +316,29 @@ export const CreatorRunsInputSchema = z
   })
   .strict();
 
-export const REVIEW_HISTORY_ACTIONS = ["get"] as const;
+export const REVIEW_HISTORY_ACTIONS = ["get", "bulk_get", "bulk_cancel"] as const;
+
+/** The platforms a review history job is started on, and the route each polls. */
+export const REVIEW_HISTORY_PLATFORMS = ["trustpilot", "tripadvisor", "google", "yelp"] as const;
 
 export const ReviewHistoryInputSchema = z
   .object({
     action: z
       .enum(REVIEW_HISTORY_ACTIONS)
-      .describe("'get' polls a review history job (started with socialcrawl_request on POST trustpilot/reviews/history) and pages its reviews once it succeeded. Free."),
+      .describe(
+        "'get' polls a review history job (started with socialcrawl_request on POST trustpilot/reviews/history, google/business/reviews/history or yelp/business/reviews/history) and pages its reviews. 'bulk_get' reads a POST prism/reviews/bulk job (progress, per-item status, signed file links); 'bulk_cancel' stops one. Free.",
+      ),
     job_id: z
       .string()
-      .regex(REVIEW_JOB_ID_RE, "job_id is job_ followed by letters and digits (data.job_id of POST trustpilot/reviews/history)")
+      .regex(REVIEW_JOB_ID_RE, "job_id is job_ followed by letters and digits (data.job_id of the POST that started it)")
       .optional()
-      .describe("The review history job id (job_…); manage's `id`."),
+      .describe("The job id (job_…); manage's `id`."),
     platform: z
-      .enum(["trustpilot", "tripadvisor"])
+      .enum(REVIEW_HISTORY_PLATFORMS)
       .optional()
-      .describe("The platform the job was started on: 'trustpilot' (default) or 'tripadvisor'."),
-    offset: z.number().int().min(0).optional().describe("First review to return once the job succeeded (default 0)."),
-    limit: z.number().int().min(1).max(100).optional().describe("Reviews per page, 1-100 (default 100)."),
+      .describe("get: the platform the job was started on: 'trustpilot' (default), 'tripadvisor', 'google' (Google Maps) or 'yelp'."),
+    offset: z.number().int().min(0).optional().describe("First review (get) or item (bulk_get) to return (default 0)."),
+    limit: z.number().int().min(1).max(100).optional().describe("Reviews (get) or items (bulk_get) per page, 1-100 (default 100)."),
   })
   .strict();
 

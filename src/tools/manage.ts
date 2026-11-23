@@ -176,6 +176,7 @@ function asyncIdKey(area: "discover" | "review_history" | "events", action: stri
   if (area === "review_history") return "job_id";
   if (area === "events") return action.startsWith("endpoint_") ? "endpoint_id" : "consumer";
   if (action === "follow") return "url";
+  if (action.startsWith("input_")) return "list_id";
   // run_list takes a schedule id: it lists that schedule's runs.
   return action.startsWith("schedule_") || action === "run_list" ? "schedule_id" : "run_id";
 }

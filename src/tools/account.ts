@@ -26,14 +26,17 @@ export interface AccountParams {
   /** usage: first and last UTC day (YYYY-MM-DD), at most 92 days apart. */
   from?: string;
   to?: string;
-  group_by?: "api_key" | "day" | "api_key,day";
+  /** usage: any comma-separated mix of api_key, day, endpoint, tag. */
+  group_by?: string;
   api_key_id?: string;
+  /** transactions: only receipts with this x-client-tag. */
+  tag?: string;
 }
 
 export async function accountStructured(ctx: ApiContext, params: AccountParams): Promise<ToolOutput> {
   const view = params.view ?? "balance";
   if (view === "balance" || view === "transactions") {
-    return checkBalanceStructured(ctx, { view, limit: params.limit, cursor: params.cursor, requestId: params.request_id });
+    return checkBalanceStructured(ctx, { view, limit: params.limit, cursor: params.cursor, requestId: params.request_id, tag: params.tag });
   }
   if (view === "usage") {
     return checkBalanceStructured(ctx, {

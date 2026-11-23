@@ -13,7 +13,7 @@ Work that keeps running after the call that started it. Start it with \`socialcr
 
 ## Discover runs (\`/v1/prism/discover/runs\`)
 
-Start a run with \`socialcrawl_request\` on \`prism/discover\` (\`max_credits\` is required; \`async\` runs it in the background). Manage it with \`socialcrawl_manage\` \`area: "discover"\`; \`id\` is the run id (\`run_…\`, \`data.run.run_id\`).
+Start a run with \`socialcrawl_request\` on \`prism/discover\` (\`max_credits\` is required; \`async\` runs it in the background). Manage it with \`socialcrawl_manage\` \`area: "discover"\`; \`id\` is the run id (\`run_…\`, \`data.run.run_id\`). Runs created since 14/11/2026 are kept 30 days by default (was 7); \`retention_days\` is 1 to 30.
 
 | Action | Route | Cost |
 |--------|-------|------|
@@ -39,9 +39,28 @@ Created by \`prism/discover\` with a \`schedule\` field. All free; each schedule
 
 \`schedule_list\` (status active | paused | stopped, cursor, page_size ≤100), \`schedule_get\` (its recent runs, this month's spend, next fire), \`schedule_pause\`, \`schedule_resume\` (\`{ max_credits_per_run?, max_credits_per_month? }\`, null clears the month cap), \`schedule_delete\` (runs keep their rows). \`run_list\` with the schedule id lists one schedule's runs.
 
+## Stored lists (\`/v1/prism/discover/inputs\`)
+
+Make one with \`socialcrawl_request\` on \`POST prism/discover/inputs\` (\`{ kind: "authors", authors: [...] }\` up to 10,000 handles, or \`{ kind: "exclude", exclude: [...] }\` up to 50,000 entries); the answer's \`author_list_id\` / \`exclude_list_id\` (\`din_…\`) goes into a discover call. Then, free: \`input_list\` (every live list with \`item_count\` and \`expires_at\`, plus \`live\` of \`limit\` 500 per account), \`input_append\` (\`id\` + \`{ exclude: [...] }\`, 1 to 50,000 entries; duplicates skipped, the expiry moves to 31 days; past 50,000 in all it is a free 400 \`exclude_list_full\`), \`input_delete\`. An unknown, expired or foreign id, or an author list sent to append, is a 404 \`input_not_found\`. Lists live 30 days.
+
 ## Review history (\`/v1/{platform}/reviews/history/{job_id}\`)
 
-Start with \`socialcrawl_request\` on \`POST trustpilot/reviews/history\` (it holds the price and answers 202 with \`job_id\`). Poll with \`socialcrawl_manage\` \`area: "review_history"\`, \`action: "get"\`, \`id\` = the job id (\`job_…\`), free: status queued → running → polling → succeeded | failed, \`credits_hold\` and the settled \`credits_charged\`. Once succeeded, page the reviews with \`offset\` and \`limit\` (1-100). \`platform\` is \`trustpilot\` (default) or \`tripadvisor\`.
+Start a job with \`socialcrawl_request\` on the POST for the platform — it holds the price and answers 202 with \`job_id\` (\`job_…\`):
+
+| Start (POST) | Poll with \`platform\` | Price |
+|---|---|---|
+| \`trustpilot/reviews/history\` | \`trustpilot\` (default) | holds \`depth\` + 5 |
+| \`tripadvisor/reviews/history\` | \`tripadvisor\` | holds \`depth\` |
+| \`google/business/reviews/history\` (exactly one of \`place_id\` or \`cid\`, \`depth\` 1-10,000) | \`google\` | 5 per started 100 reviews collected; none collected is refunded in full |
+| \`yelp/business/reviews/history\` | \`yelp\` | 1 per started 4 pages (held at 52 a language; \`languages=all\` holds 154); honours \`Idempotency-Key\` |
+
+Poll with \`socialcrawl_manage\` \`area: "review_history"\`, \`action: "get"\`, \`id\` = the job id, free. Trustpilot, Tripadvisor and Google: status queued → running → polling → succeeded | failed; once settled each page carries \`data.items\` and \`data.job\` (\`credits_hold\`, the settled \`credits_charged\`, \`expires_at\`); page with \`offset\` and \`limit\` (1-100) until a page is shorter than \`limit\`. Yelp: rows are readable while the job runs, each page carries \`data.job\` (\`pages_read\`, \`reviews_collected\`, per-language progress), \`total\` and \`next_offset\` (null on the last page). Jobs live 7 days.
+
+## Bulk review history (\`POST /v1/prism/reviews/bulk\`)
+
+One background job over up to 20,000 businesses or apps: \`platform\` (\`yelp\`, \`tripadvisor\`, \`app_store\`, \`google_play\`), \`items\`, optional \`since\` / \`until\`, \`languages\` (not Tripadvisor or App Store), \`max_reviews_per_item\`, \`format\` (\`jsonl\` | \`csv\`), \`include\` (\`business\`, \`business_full\` on Yelp, \`none\`), \`country\` (App Store, Google Play), \`webhook_url\` (https; the 202 shows its \`webhook_secret\` once) and \`refresh_of\` (an earlier job of this key: reuses its items and starts from the day it settled). Start it with \`socialcrawl_request\`. It bills 1 credit per started 4 pages over the whole job, reserved 25 credits at a time; a business that cannot be read costs nothing. When the next block cannot be held the job pauses as \`paused_insufficient_credits\` and resumes after a top-up (webhook events \`reviews_bulk.paused\`, \`resumed\`, \`completed\`, signed \`x-socialcrawl-signature\`). \`Idempotency-Key\` replays the job at 0 credits.
+
+Then, free: \`action: "bulk_get"\` (progress, each item's \`status\` pending | walking | waiting | done | unavailable, and signed links to the combined file, the manifest and each item's file, valid 1 hour; page items with \`offset\`/\`limit\`) and \`action: "bulk_cancel"\` (keeps and bills what was read; the job can still read \`running\` until it settles as \`cancelled\`). There is no list route: keep the job id.
 
 ## follow
 
@@ -108,6 +127,8 @@ The JSON body takes every search field of the GET (\`query\` or \`keywords\`, \`
 
 ## Runs (area \`search_runs\`)
 
+Universal-search runs created since 14/11/2026 are kept 30 days by default (was 7); \`retention_days\` is 1 to 30.
+
 | Action | Route | Cost |
 |---|---|---|
 | \`run_list\` | \`GET /v1/search/everywhere/runs\` — status, created_after, cursor, page_size 1-100; a watch id as \`id\` lists its fires | 0 |
@@ -129,7 +150,7 @@ The JSON body takes every search field of the GET (\`query\` or \`keywords\`, \`
 
 \`prism/creators\` (GET or POST, socialcrawl_request) works toward \`limit\` until it has the creators, runs dry or reaches \`max_credits\`, and says which (\`stopped_because\`, \`short_reason\`). Its run is read like a search run on \`/v1/prism/creators/runs\` (\`run_list\`, \`run_get\` with country / account_kind / platform / sort / order filters, \`run_export\`, \`run_legs\`, \`run_cancel\`, \`run_resume\`, \`run_more\`) — reads free.
 
-\`run_save\` (\`POST …/runs/{run_id}/save\`, \`keys\` optional, Idempotency-Key) stores the creators as author lists — **free**, kept 30 days, at most 20 lists per account and 10,000 handles each — and answers \`data.next.follow\`: a ready \`POST prism/discover\` schedule body (daily, event \`discover.new_rows\`) that watches those creators for new posts. It costs what its runs cost, with no premium.
+\`run_save\` (\`POST …/runs/{run_id}/save\`, \`keys\` optional, Idempotency-Key) stores the creators as author lists — **free**, kept 30 days, counted in the 500 live stored lists per account (see Stored lists in the \`discover-runs\` topic), 10,000 handles each — and answers \`data.next.follow\`: a ready \`POST prism/discover\` schedule body (daily, event \`discover.new_rows\`) that watches those creators for new posts. It costs what its runs cost, with no premium.
 
 ## follow
 

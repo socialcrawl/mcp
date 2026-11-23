@@ -11,6 +11,12 @@ export interface ApiContext {
    * the `confirm: true` round trip.
    */
   confirm?: (message: string) => Promise<"accepted" | "declined" | "unsupported">;
+  /**
+   * Sent as `x-client-tag` on every API call, so this server's charges can be
+   * read per tag. stdio: `SOCIALCRAWL_CLIENT_TAG`; HTTP: the caller's own
+   * `x-client-tag` header. Invalid values are never sent (client-tag.ts).
+   */
+  clientTag?: string;
 }
 
 /**
@@ -24,5 +30,6 @@ export function contextFromEnv(): ApiContext {
     apiKey: process.env.SOCIALCRAWL_API_KEY ?? "",
     // Normalize away trailing slashes so URL building never yields `//v1/...`.
     baseUrl: (process.env.SOCIALCRAWL_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/+$/, ""),
+    ...(process.env.SOCIALCRAWL_CLIENT_TAG ? { clientTag: process.env.SOCIALCRAWL_CLIENT_TAG } : {}),
   };
 }

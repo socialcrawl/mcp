@@ -1,5 +1,5 @@
 import type { ApiContext } from "../context.js";
-import { REVIEW_JOB_ID_RE, RUN_ID_RE, SCHEDULE_ID_RE } from "../schemas/async.js";
+import { DISCOVER_INPUT_ID_RE, REVIEW_HISTORY_PLATFORMS, REVIEW_JOB_ID_RE, RUN_ID_RE, SCHEDULE_ID_RE } from "../schemas/async.js";
 import type { DiscoverInput, ReviewHistoryInput } from "../schemas/async.js";
 import {
   EVENTS_CURSOR_EXPIRED_HINT,
@@ -97,6 +97,12 @@ export async function discoverRuns(ctx: ApiContext, input: DiscoverParams): Prom
   }
   if (input.schedule_id !== undefined && !SCHEDULE_ID_RE.test(input.schedule_id)) {
     return `Error: Invalid parameter value(s): schedule id "${input.schedule_id}". It is dsch_ followed by letters and digits (data.schedule.schedule_id). Nothing was sent.`;
+  }
+  if (input.list_id !== undefined && !DISCOVER_INPUT_ID_RE.test(input.list_id)) {
+    return `Error: Invalid parameter value(s): list id "${input.list_id}". It is din_ followed by letters and digits (data.exclude_list_id or data.author_list_id). Nothing was sent.`;
+  }
+  if ((action === "input_append" || action === "input_delete") && !input.list_id) {
+    return 'Error: Missing required parameter(s): `id` (the din_ list id; "input_list" finds it). Nothing was sent.';
   }
   if (RUN_ACTIONS_WITH_ID.has(action) && !input.run_id) {
     return `Error: Missing required parameter(s): \`id\` (the run_id, data.run.run_id of a prism/discover answer; "run_list" finds it). Nothing was sent.`;
@@ -314,6 +320,47 @@ export async function discoverRuns(ctx: ApiContext, input: DiscoverParams): Prom
       return render({ title: "SocialCrawl Discover Schedule", label, cost, response });
     }
 
+    // ── stored inputs (author and exclude lists) ──────────────────────
+    case "input_list": {
+      const response = await sendRequest(ctx, { method: "GET", path: "/v1/prism/discover/inputs", errorPlatform: "prism" });
+      return render({
+        title: "SocialCrawl Discover Stored Lists",
+        label: "GET /v1/prism/discover/inputs",
+        cost: "0 credits",
+        response,
+        notes: ["**Limits:** at most 500 live lists per account (`live` of `limit`), each kept 30 days; an exclude list holds up to 50,000 entries. Entries are never listed here."],
+      });
+    }
+    case "input_append": {
+      if (!input.exclude) {
+        return "Error: Missing required parameter(s): `exclude` in input (1 to 50,000 entries to add). Nothing was sent.";
+      }
+      const response = await sendRequest(ctx, {
+        method: "POST",
+        path: `/v1/prism/discover/inputs/${encodeURIComponent(input.list_id!)}/entries`,
+        body: { exclude: input.exclude },
+        errorPlatform: "prism",
+      });
+      return render({
+        title: "SocialCrawl Discover Stored Lists — append",
+        label: `POST /v1/prism/discover/inputs/${input.list_id}/entries`,
+        cost: "0 credits — duplicates are skipped and the list's expiry moves to 31 days from now",
+        response,
+        errorHints: {
+          exclude_list_full: "The list would pass 50,000 entries: start a new exclude list with POST prism/discover/inputs.",
+          input_not_found: 'The list expired, belongs to another account, or is an author list (only exclude lists take entries). "input_list" shows the live ones.',
+        },
+      });
+    }
+    case "input_delete": {
+      const response = await sendRequest(ctx, {
+        method: "DELETE",
+        path: `/v1/prism/discover/inputs/${encodeURIComponent(input.list_id!)}`,
+        errorPlatform: "prism",
+      });
+      return render({ title: "SocialCrawl Discover Stored Lists — delete", label: `DELETE /v1/prism/discover/inputs/${input.list_id}`, cost: "0 credits", response });
+    }
+
     // ── follow ─────────────────────────────────────────────────────────
     case "follow": {
       if (!input.url) {
@@ -340,36 +387,97 @@ export async function discoverRuns(ctx: ApiContext, input: DiscoverParams): Prom
   }
 }
 
+/**
+ * Where each platform's history job is polled (review-history/http.ts,
+ * yelp-review-history/http.ts). Google and Yelp live under `business/`.
+ */
+const REVIEW_HISTORY_ROUTES: Record<(typeof REVIEW_HISTORY_PLATFORMS)[number], string> = {
+  trustpilot: "trustpilot/reviews/history",
+  tripadvisor: "tripadvisor/reviews/history",
+  google: "google/business/reviews/history",
+  yelp: "yelp/business/reviews/history",
+};
+
 export async function reviewHistory(ctx: ApiContext, input: ReviewHistoryParams): Promise<string> {
   if (!input.job_id) {
-    return "Error: Missing required parameter(s): `id` (the job_id, data.job_id of POST trustpilot/reviews/history via socialcrawl_request). Nothing was sent.";
+    return "Error: Missing required parameter(s): `id` (the job_id, data.job_id of the POST that started the job via socialcrawl_request). Nothing was sent.";
   }
   if (!REVIEW_JOB_ID_RE.test(input.job_id)) {
     return `Error: Invalid parameter value(s): job id "${input.job_id}". A review history job id is job_ followed by letters and digits. Nothing was sent.`;
   }
+  if (input.action === "bulk_get" || input.action === "bulk_cancel") return reviewsBulk(ctx, input);
   const platform = input.platform ?? "trustpilot";
-  if (platform !== "trustpilot" && platform !== "tripadvisor") {
-    return `Error: Invalid parameter value(s): platform is "trustpilot" (default) or "tripadvisor", not "${String(platform)}". Nothing was sent.`;
+  if (!(REVIEW_HISTORY_PLATFORMS as readonly string[]).includes(platform)) {
+    return `Error: Invalid parameter value(s): platform is one of ${REVIEW_HISTORY_PLATFORMS.join(", ")} (default trustpilot), not "${String(platform)}". Nothing was sent.`;
   }
+  const route = REVIEW_HISTORY_ROUTES[platform];
   const response = await sendRequest(ctx, {
     method: "GET",
-    path: `/v1/${platform}/reviews/history/${encodeURIComponent(input.job_id)}`,
+    path: `/v1/${route}/${encodeURIComponent(input.job_id)}`,
     query: pruneQuery({ offset: input.offset?.toString(), limit: input.limit?.toString() }),
     errorPlatform: platform,
   });
   return render({
     title: "SocialCrawl Review History",
-    label: `GET /v1/${platform}/reviews/history/${input.job_id}`,
+    label: `GET /v1/${route}/${input.job_id}`,
     cost: "0 credits (the POST held the price; `credits_charged` is the settled charge and the rest was refunded)",
     response,
     successNotes: (parsed) => {
       const data = dataOf(parsed);
-      if (Array.isArray(data.items)) {
-        const n = data.items.length;
-        const lim = input.limit ?? 100;
-        return n >= lim ? [`**More reviews:** call again with offset ${(input.offset ?? 0) + n}.`] : ["**Done:** this is the last page."];
+      const job = typeof data.job === "object" && data.job !== null ? (data.job as Record<string, unknown>) : undefined;
+      const charged = job && job.credits_charged !== null && job.credits_charged !== undefined ? [`**Charged:** credits_charged ${String(job.credits_charged)} of credits_hold ${String(job.credits_hold ?? "?")}.`] : [];
+      if (!Array.isArray(data.items)) {
+        return ["**Not ready:** status is queued, running or polling. Poll again in a few seconds; reviews appear here once status is succeeded."];
       }
-      return ["**Not ready:** status is queued, running or polling. Poll again in a few seconds; reviews appear here once status is succeeded."];
+      // Yelp pages say where the next one starts (rows are readable while it runs).
+      if ("next_offset" in data) {
+        const next = data.next_offset;
+        const running = job && job.status !== "succeeded" && job.status !== "failed" ? " The job is still collecting, so later pages may grow; poll again." : "";
+        return [
+          ...charged,
+          typeof next === "number" ? `**More reviews:** call again with offset ${next}.${running}` : `**Done:** this is the last page so far.${running}`,
+        ];
+      }
+      const n = data.items.length;
+      const lim = input.limit ?? 100;
+      return [...charged, n >= lim ? `**More reviews:** call again with offset ${(input.offset ?? 0) + n}.` : "**Done:** this is the last page."];
+    },
+  });
+}
+
+/** `GET /v1/prism/reviews/bulk/{job_id}` and `POST …/cancel` (reviews-bulk/http.ts). Both free. */
+async function reviewsBulk(ctx: ApiContext, input: ReviewHistoryParams): Promise<string> {
+  const path = `/v1/prism/reviews/bulk/${encodeURIComponent(input.job_id!)}`;
+  if (input.action === "bulk_cancel") {
+    const response = await sendRequest(ctx, { method: "POST", path: `${path}/cancel`, body: {}, errorPlatform: "prism" });
+    return render({
+      title: "SocialCrawl Bulk Reviews — cancel",
+      label: `POST /v1/prism/reviews/bulk/${input.job_id}/cancel`,
+      cost: "0 credits — pages already read are kept, written to the files and billed; the rest of the reservation is refunded",
+      response,
+      notes: [
+        '**Status:** right after a cancel the job can still read `running`; it moves to `cancelled` when the job next settles. `cancel: "already_settled"` means it had finished.',
+      ],
+    });
+  }
+  const response = await sendRequest(ctx, {
+    method: "GET",
+    path,
+    query: pruneQuery({ offset: input.offset?.toString(), limit: input.limit?.toString() }),
+    errorPlatform: "prism",
+  });
+  return render({
+    title: "SocialCrawl Bulk Reviews",
+    label: `GET /v1/prism/reviews/bulk/${input.job_id}`,
+    cost: "0 credits (the job bills 1 credit per started 4 pages, reserved 25 at a time)",
+    response,
+    notes: [
+      "**Files:** `combined_url`, `manifest_url`, `businesses_url` and each item's `file_url` are signed links that work for 1 hour (3,600 s) and are null until the file exists; read the job again for fresh ones.",
+    ],
+    successNotes: (parsed) => {
+      const data = dataOf(parsed);
+      const next = data.next_offset;
+      return typeof next === "number" ? [`**More items:** call again with offset ${next}.`] : [];
     },
   });
 }

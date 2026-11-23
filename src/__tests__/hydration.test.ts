@@ -6,6 +6,8 @@ import { pricing } from "../tools/pricing.js";
 import { listEndpoints } from "../tools/list-endpoints.js";
 import {
   csvHas,
+  describeLane,
+  explainHydration,
   hydratingEndpoints,
   hydrationSlotCount,
   hydrationTokens,
@@ -51,7 +53,16 @@ describe("the hydration lanes are present and well-formed", () => {
         expect(lane.token, `${where}: empty token`).toBeTruthy();
         expect(lane.param, `${where}: no opt-in param`).toBe("include");
         expect(lane.fills.length, `${where}: joins nothing`).toBeGreaterThan(0);
-        expect(lane.creditsPerItem, `${where}: no per-row rate`).toBeGreaterThan(0);
+        expect(lane.creditsPerItem, `${where}: negative per-row rate`).toBeGreaterThanOrEqual(0);
+        if (lane.creditsPerItem === 0) {
+          // A free join (API-201 linkedin/company include=related, API-203
+          // facebook/profile include=details) must be free in the authored rule too.
+          // google/ad says so on its `include` param rather than in the price rule.
+          const said = [e.pricing.description, e.optionalParams.find((o) => o.name === lane.param)?.description].join("\n");
+          expect(said, `${where}: free lane, but neither the rule nor the param says so`).toMatch(
+            /is free|costs no extra|at no extra credit/,
+          );
+        }
         expect(lane.maxItems, `${where}: no row cap`).toBeGreaterThan(0);
         expect(lane.warnings.unavailable, `${where}: no warning token`).toBeTruthy();
         expect(lane.warnings.partial, `${where}: no partial token`).toBeTruthy();
@@ -322,10 +333,11 @@ describe("no surface hides a join", () => {
 });
 
 describe("the joins reconcile with the rest of the data layer", () => {
-  it("meters every endpoint that offers a join", () => {
-    // A join moves the bill, so a hydrating endpoint cannot still be quoted as
-    // a flat ladder rate — that was exactly the drift this wave fixed.
-    for (const e of ENDPOINTS_WITH_JOINS) {
+  it("meters every endpoint that offers a paid join", () => {
+    // A paid join moves the bill, so a hydrating endpoint cannot still be quoted
+    // as a flat ladder rate — that was exactly the drift this wave fixed. A
+    // free join (facebook/profile include=details, API-203) leaves the price alone.
+    for (const e of ENDPOINTS_WITH_JOINS.filter((x) => x.hydration!.some((l) => l.creditsPerItem > 0))) {
       expect(
         e.pricing.model,
         `${e.platform}/${e.resource} offers a row join but is still priced as ${e.pricing.model}`,
@@ -348,3 +360,27 @@ describe("the joins reconcile with the rest of the data layer", () => {
     }
   });
 });
+
+describe("free joins (API-201, API-203)", () => {
+  it("describes a free lane as free, never as 0cr per row", () => {
+    const lane = findEndpoint("facebook", "profile")!.hydration!.find((l) => l.token === "details")!;
+    const line = describeLane(lane);
+    expect(line).toMatch(/free/i);
+    expect(line).not.toMatch(/0cr per row/);
+  });
+
+  it("explains an endpoint whose only join is free without an up-front hold", () => {
+    const text = explainHydration(findEndpoint("facebook", "profile")!).join("\n");
+    expect(text).toMatch(/no extra credit/i);
+    expect(text).not.toMatch(/held up front/);
+    expect(text).not.toMatch(/0cr is KEPT/);
+  });
+
+  it("states each lane's own rate when paid and free joins mix (linkedin/company)", () => {
+    const text = explainHydration(findEndpoint("linkedin", "company")!).join("\n");
+    expect(text).toMatch(/`include=related`[^\n]*free/);
+    expect(text).toMatch(/3cr is KEPT per row/);
+    expect(text).toMatch(/5cr base \+ 3cr/);
+  });
+});
+

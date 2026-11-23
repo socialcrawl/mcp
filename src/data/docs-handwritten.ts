@@ -174,6 +174,12 @@ Judged lists carry free default labels (posts: sponsored, intent, niche · comme
 
 \`socialcrawl_account\` with \`view: "transactions"\` returns the credit ledger: every deduction and refund with \`amount\`, \`balance_after\`, \`endpoint\`, and \`request_id\`. Deductions are negative and refunds positive, so a page of amounts sums to the balance delta. Look up a specific call with \`requestId\` to see exactly what a metered endpoint settled at.
 
+## Tagging charges by client: \`x-client-tag\`
+
+Send an optional \`x-client-tag\` header on any request (one of your own customers, a project, a job name) and it is stored on that request's charge and echoed back. Read spend per tag with \`GET /v1/credits/usage?group_by=tag\` (\`socialcrawl_account\` \`view: "usage"\`, \`group_by: "tag"\`) and one tag's receipts with \`GET /v1/credits/transactions?tag=<tag>\` (\`view: "transactions"\`, \`tag\`); each receipt carries its \`tag\`. A malformed tag is ignored, never refused, and the response says so with \`X-Client-Tag-Ignored\`. This MCP server sends the tag set in \`SOCIALCRAWL_CLIENT_TAG\` on every call, if you set one.
+
+A usage read that would take longer than 20 s answers a free 503 that says to try a shorter range, one key (\`api_key_id\`) or fewer groups.
+
 ## Advisory warnings (ENV-03)
 
 Successful responses may include an optional \`data._warnings\` string array — non-fatal notices from the transform pipeline (e.g. an engagement-rate clamp, or \`walk_deadline_reached\` on a server-side page walk). Treat as observability hints, not as failures.
@@ -229,6 +235,18 @@ All errors follow the same envelope — every \`/v1\` exit is JSON, never a bare
 A request that hits the request-scoped deadline returns a JSON 504 with the credit refunded before the serverless kill.
 
 **Bad input on a single-source lane is a free 400.** On lanes served by one source (\`weibo/profile\`, \`goodreads/quotes\`, \`airbnb/search\`, \`airbnb/listing/availability\` and the like), input the source cannot use is \`INVALID_REQUEST\` naming the param, at 0 credits — no longer a refunded, retryable 502. Fix the param; do not retry.
+
+**Answers about the request are not outages.** Since mid-November 2026 these come back after one attempt as a free, non-retryable answer, where each was a refunded 502 after four: an age-restricted Facebook group or Threads profile (404 \`RESOURCE_NOT_FOUND\` that says so); \`sort=popular\` on a YouTube channel whose popular order cannot be read (400 naming \`sort=latest\`); a TikTok account that does not exist on \`profile/videos\`, \`user/followers\` or \`user/following\` (404); a YouTube channel, \`/c/\`, \`/user/\` or \`/post/\` link sent to a video lane (400 naming the right endpoint), and a video id that is not 11 characters (400); \`twitter/ai-search\` with both \`from_handles\` and \`exclude_handles\` (400) or \`from_date\` after \`to_date\` (422). Change the request; do not retry it.
+
+**Expired cursors.** A cursor the source can no longer continue answers 400 \`INVALID_REQUEST\` saying the cursor expired — free on \`facebook/adlibrary/company/ads\`, refunded on \`twitter/tweet/replies\` (expired or foreign reply cursor). Start again from the first page.
+
+**A paused source is not a timeout.** A 503 \`SERVICE_UNAVAILABLE\` with \`details.reason: "breaker_open"\` means one source is paused (spent quota or repeated failures): the call was refused without being sent and not billed. The message states until when; the same request without the named option (for example without \`sort=most_viewed\`) usually works now. With no time stated, wait for \`Retry-After\`. \`utility/explain-error\` explains a pasted one this way.
+
+**Web pages that cannot be read.** \`web/scrape\` and \`web/extract\` answer a free 404 \`RESOURCE_NOT_FOUND\` with \`details.reason: "site_not_supported"\` for a site the scraper refuses by policy (a platform page also gets \`details.suggestion\`, the SocialCrawl endpoint to use instead), and \`details.reason: "url_unreachable"\` in about 1 s for a dead or unresolvable address. A Google redirect link (\`google.<tld>/url?q=…\`) is read as its target. \`page_state\` on \`web/scrape\` reports bot checks and blank pages, with a \`_warnings\` line.
+
+**Retry-After.** A refunded 504 carries \`Retry-After: 30\`. A Reddit lane whose source stays rate-limited after its own retries answers a refunded 503 saying Reddit is momentarily rate-limited upstream, with Retry-After: 30. A 429 body carries \`error.details\` (the limit, the window and when it resets). A 504 whose every search timed out (\`*/search/mentions\`, \`*/search/hashtag\`) is the refunded 504 timeout, not a 502.
+
+**Errors from monitors and background jobs** use the same envelope as every other route: \`success\`, \`status\`, \`doc_url\`, \`retryable\`, \`credits_used\` and \`request_id\` beside \`error.type\` and \`error.message\`. \`MONITOR_LIMIT_REACHED\` is a catalogued type.
 
 ## Names the API accepts for you
 
@@ -324,9 +342,9 @@ For a handful it is **collect-until-N**: the endpoint walks upstream pages itsel
 
 Server-side composites marked *paginatable* (e.g. \`prism/comments\`) walk every page in one call and fold the results together. One call, one metered charge covering the whole walk — do not page these yourself.
 
-## Walk several pages in one call: \`max_pages\`
+## Walk several pages in one call: \`max_pages\`, \`max_items\`, \`max_credits\`
 
-Where an endpoint declares \`max_pages\` (1-5), one call walks up to that many pages and returns the rows from all of them, after any row filter. Each page walked is billed exactly as one call (a cached page is free). \`data.walk.stopped\` says why the walk ended (\`end\`, \`max_pages\`, \`time_budget\`, \`page_error\`) and \`data.next_cursor\` continues from there. The row filters \`min_views\`, \`max_age_days\` and \`sort_rows=views\` run on our side across every page walked; \`data.walk.discarded\` counts what they removed.
+Where an endpoint declares them (about 200 lists do), one call walks pages and returns the rows from all of them, after any row filter: \`max_pages\` (1-50) walks up to that many pages, \`max_items\` (1-5000) walks until the response holds at least that many rows, and \`max_credits\` (1-100000) caps what the call may spend across every page (sent alone it walks as far as the budget goes, up to 50 pages). Each page walked is billed exactly as one call (a cached page is free). \`data.walk.stopped\` says why the walk ended (\`end\`, \`max_pages\`, \`max_items\`, \`max_credits\`, \`time_budget\`, \`page_error\`) and \`pagination.next_cursor\` continues from there — send it with the same params to resume a walk that stopped on \`time_budget\`. The row filters \`min_views\`, \`max_age_days\` and \`sort_rows=views\` run on our side across every page walked; \`data.walk.discarded\` counts what they removed.
 
 ## Incremental polling: \`since\` and \`stop_at_id\`
 
@@ -335,6 +353,14 @@ On the profile feeds that declare them (Instagram posts/reels, TikTok videos, Yo
 ## Dedupe across calls: \`seen\`
 
 \`seen=<your id>\` (1-64 letters, digits, \`.\`, \`_\`, \`-\`) drops rows this account already received under the same id in the last 24 hours, and the page price falls with the share of repeats — a page of nothing but repeats is free. Use one id across a set of related searches; \`data.walk.repeats\` counts what was removed.
+
+## When a search runs out
+
+A narrow or date-bounded search can reach a later page the source answers empty. The first time, that page is a refunded, retryable 503 — "retry the same cursor". Retry the same cursor later: on \`tiktok/search\` the same cursor answering empty again ends the walk; on \`facebook/search/posts\` it ends only when the cursor answers empty again at least 10 minutes after its first empty answer (a stalled page often recovers within a minute). The end is served as 200, \`items: []\`, \`has_more: false\`, 0 credits. Do not loop on the same cursor more often than that.
+
+## Cursors that expire or belong to one sort
+
+An expired or foreign cursor is a 400 \`INVALID_REQUEST\` that says to start again from the first page (\`twitter/tweet/replies\`: refunded; \`facebook/adlibrary/company/ads\`: free). A cursor minted under one sort keeps that sort: \`yelp/business/reviews\` carries its \`sort\` inside \`next_cursor\`, and \`instagram/profile/reels\` with \`sort=most_viewed\` continues only on the source that minted it — any other combination is a free 400. Cursors on \`g2/reviews\` and \`twitter/tweet/replies\` are portable across sources.
 
 ## Billing while paging
 
@@ -439,6 +465,12 @@ One join key worth memorising: the stable cross-endpoint YouTube creator key is 
 ## Computed fields
 
 Where the inputs are present, responses add a \`computed\` block: \`engagement_rate\`, \`language\`, \`content_category\`, \`estimated_reach\`. Unknown values are \`null\`, never zero.
+
+Every comment item (on \`reddit/post/comments\`, \`youtube/video/comments\`, \`facebook/post/comments\` and every other comment lane) also carries \`computed.country\` — \`{ value, source, confidence }\` or null — beside \`computed.language\`. \`computed.engagement_rate\` is null on a repost row (\`twitter/user/tweets\`, with one \`_warnings\` line) and on GitHub accounts and repositories.
+
+## Empty and closed lists
+
+An empty list says why: \`empty_reason\` (for example \`no_matches\`) and \`empty_reason_note\`. On a search the note suggests changing the query or the filters; on a list read by link, handle or id it does not. A post whose comment section is closed answers a free 200 with no rows and \`comments_disabled: true\` (\`youtube/video/comments\`, \`telegram/post/comments\`; \`youtube/video\` carries \`post.ext.comments_disabled\`). An empty Google search and a text filter that matches nothing are a free 200 \`no_matches\`, not a 404.
 
 ## Response headers
 
@@ -755,6 +787,10 @@ For 51 to 5,000 items:
 
 **Billing.** The job runs in chunks of 50 (25 with posts), each exactly as a call to the batch endpoint. When the last chunk settles, the charge is the sum of the rows that succeeded and the rest of the hold is refunded; a job where every row failed is \`failed\` and charged nothing. A 402 at submit creates nothing. The same \`Idempotency-Key\` with the same body replays the job at 0 credits; with a different body it is a 422.
 
+**A GET endpoint as the job.** \`endpoint\` can also be the path of any GET endpoint (for example \`youtube/channel/about\`), with up to 1,000 \`items\`, each an object of that endpoint's query params (\`{ "handle": "@mkbhd" }\`). Each item runs as the direct call would — served, cached and billed per call, three side by side — so the job itself holds nothing; \`credits_max\` is the most the job can settle at, an item that walks counted at its walk ceiling (\`max_pages\` pages at their most, capped by \`max_credits\`). A streaming-only or non-GET endpoint is refused free.
+
+**Long walks finish inside a job.** An item that sends \`max_pages\`, \`max_items\` or \`max_credits\` and stops on \`time_budget\` resumes from its own \`pagination.next_cursor\` with what is left of those limits (50 pages when only a target is sent), up to 5 times inside the job's 260 s ceiling, and answers one merged walk: rows once (repeats counted under \`data.walk.duplicates\`), pages, credits and \`request_ids\` summed, the last cursor, and \`data.walk.resumes\` (the extra calls). A failed page is asked again up to twice; a resume that still fails keeps the rows and ends \`page_error\` with \`walk_incomplete\`, and one refused under \`max_credits\` ends \`max_credits\`. Every page is billed as a direct call.
+
 **Webhook.** One \`batch.completed\` event (never the rows) signed \`x-socialcrawl-signature: t=<unix>,v1=<hmac>\` with the per-job secret, to a public https URL.
 
 In this server: \`socialcrawl_request\` with platform \`prism\`, resource \`jobs\` and the job in \`body\` to submit; resource \`jobs/{job_id}\` with \`params: { job_id }\` (or resource \`jobs/<id>\`) to poll; resource \`jobs\` with no body to list.
@@ -782,11 +818,14 @@ Monitors are **not** registry endpoints — they live at \`/v1/monitors/*\` and 
 | \`get\` | \`GET /v1/monitors/:id\` | A single monitor (404 if not owned — never leaks existence or the secret). |
 | \`runs\` | \`GET /v1/monitors/:id/runs\` | Reverse-chron run history, each with its \`legs[]\` + \`alerts_fired\` + \`skip_reason\`. \`include=result\` adds the stored result (legacy monitors), \`include=numbers\` a track run's numbers and deltas, \`include=result,numbers\` both. |
 | \`timeseries\` | \`GET /v1/monitors/:id/timeseries\` | The headline read — each stored run's metrics as a \`{ t, metrics }\` series (reads snapshots, no live API calls). Track monitors add a per-row \`series\`; \`row\` (comma-separated row ids) narrows it. |
-| \`export\` | \`GET /v1/monitors/:id/export\` | A monitor's stored numbers as \`format\` = \`csv\` (default) or \`ndjson\`, optional \`from\`/\`to\`. Free; reads at most the newest 1,000 runs in the window. |
-| \`pause\` / \`resume\` | \`PATCH /v1/monitors/:id\` | Pause or resume scheduling. A paused monitor is not run, billed, or counted against the cap. |
+| \`export\` | \`GET /v1/monitors/:id/export\` | A monitor's stored numbers as \`format\` = \`csv\` (default) or \`ndjson\`, optional \`from\`/\`to\`. \`shape\` = \`long\` (default: one line per run, row and metric, \`t,row_id,metric,value,abs_change,pct_change\`) or \`shape=rows\` (one line per run and row with a column per metric, \`run_at_utc\` as \`DD/MM/YYYY HH:mm\`; CSV text cells starting \`=\`, \`+\`, \`-\` or \`@\` get a leading apostrophe). Free; reads at most the newest 1,000 runs in the window. |
+| \`pause\` / \`resume\` | \`PATCH /v1/monitors/:id\` | Pause or resume scheduling. A paused monitor is not run, billed, or counted against the cap. Either can carry \`max_credits_per_month\` and \`email_digest\` in the same PATCH. Resuming a monitor paused by its monthly cap needs no free plan slot. |
+| \`update\` | \`PATCH /v1/monitors/:id\` | Change \`max_credits_per_month\` (\`null\` removes the cap) and/or \`email_digest\` without touching the status. |
 | \`delete\` | \`DELETE /v1/monitors/:id\` | Unschedule + cascade-delete runs and the webhook. |
 
-\`dry_run: true\` on \`create\` sends \`?dry_run=1\`: the API runs the real call's checks (including the plan cap) and answers \`{ valid, normalized_body, estimate }\` without writing, scheduling or charging anything. Its \`estimate\` carries \`recipe_cost_per_run\`, \`scheduling_premium\`, \`estimated_cost_per_run\`, \`runs_per_month\`, \`estimated_monthly_cost\` and \`next_run_at\`.
+\`dry_run: true\` on \`create\` sends \`?dry_run=1\`: the API runs the real call's checks (including the plan cap) and answers \`{ valid, normalized_body, estimate }\` without writing, scheduling or charging anything. Its \`estimate\` carries \`recipe_cost_per_run\`, \`scheduling_premium\`, \`estimated_cost_per_run\`, \`runs_per_month\` (730 hourly, 30 daily, 4 weekly), \`estimated_monthly_cost\`, \`monthly_cap\` and \`runs_until_cap\` (null without a cap), \`legs_billed_separately\` and \`next_run_at\`. A dry run always answers 200 with the quote; when the real create would be refused at the plan's monitor or list-subject limit it adds \`data.would_be_refused\` (\`type\` MONITOR_LIMIT_REACHED, \`message\`, \`slots\` with \`used\`, \`adding\`, \`limit\`, \`plan\`).
+
+**Reading a monitor.** \`list\` and \`get\` carry \`max_credits_per_month\`, \`email_digest\`, \`legs_billed_separately\` and \`paused_because\` — \`monthly_cap\`, \`consecutive_skips\`, \`webhook_failing\`, or null when active or paused by you. The create answer is \`{ monitor, webhook_secret }\` (not the usual envelope); on a recipe whose sources bill themselves its \`warnings\` say those sources are billed on top of the quote. An hourly monitor runs at its own minute of the hour, fixed at create (the quote's \`next_run_at\` shows the top of the hour).
 
 ## Create parameters
 
@@ -799,6 +838,8 @@ Monitors are **not** registry endpoints — they live at \`/v1/monitors/*\` and 
 - \`webhook_format\` — \`full\` (default: the run's payload, plus \`numbers\`/\`deltas\` on a track monitor) or \`rows\` (one flat, spreadsheet-ready line per row and metric; needs \`track\`). Needs \`webhook_url\`.
 - \`webhook_rows\` — \`all\` (default) or \`new\`: only the rows new since the previous run. Needs \`track\` with an \`items[].\` metric and a \`webhook_url\`; the first run is a \`baseline: true\` run with no rows.
 - \`suppress_webhook_unless_alert\` — only deliver the webhook when a rule trips.
+- \`max_credits_per_month\` — the most the monitor may bill in a calendar month (UTC), whole credits 1 to 10,000,000. The run that would pass it is skipped unbilled and the monitor pauses with \`paused_because: "monthly_cap"\` until the 1st. A free 400 below one run's price (recipe cost + 1) and on recipes whose sources bill themselves (\`search/multi\`, \`tiktokshop/sales\`, the tag searches).
+- \`email_digest\` — \`daily\` or \`off\` (default). With it on the monitor has a second destination, so it keeps running when its webhook stops.
 - \`name\`, \`output_schema\`, \`webhook_secret\` (8-200 chars) — optional.
 
 ## Track monitors (numbers only)

@@ -213,26 +213,26 @@ const PLATFORM_DESCRIPTIONS: Record<string, string> = {
   instagram:
     "Profiles, account transparency details (profile/about), posts, reels, comments and comment replies (incl. direct comment lookup), story highlights, stories, tagged posts, location feeds, followers, following, similar accounts, post likers, post-reshare stats, reels/posts feeds with per-item share counts in one call (profile/reels/full, profile/posts/full), account engagement analytics, universal search across accounts/hashtags/places, popular-post search, reels/hashtag/profile/location/music search (reel search with per-creator cards via include=creator), username suggestions, mentions of an account (search/mentions), declared account country by user id (profile/country), exact hashtag size (hashtag), location profiles (location), comment likers, trending reels and music, Instagram's own trending search terms (trending/searches), audio reels, embed HTML, on-screen text (OCR) from any image or video frame, and AI-powered media transcripts.",
   youtube:
-    "Channels, videos, shorts, comments and replies, related ('up next') videos, video sponsors, playlists and playlist items, community posts, keyword/hashtag/advanced search and autocomplete suggestions, trending videos and shorts, channel live streams, channel contact email and country lookup (channel/about — billed only when an address is returned), downloadable media files (audio, video, subtitles, thumbnails), a video's playback availability by country (`include=availability` on youtube/video), batch video/channel/transcript lookups, and video transcripts.",
+    "Channels, videos, shorts, comments and replies (a video with comments turned off answers free with `comments_disabled`), related ('up next') videos, video sponsors, playlists and playlist items, community posts, keyword/hashtag/advanced search (with `features` filters) and autocomplete suggestions, search inside one channel (channel/search), a channel's podcasts, trending videos and shorts, channel live streams, `sort=oldest` on channel videos and shorts and sorts on lives and playlists, channel contact email and country lookup (channel/about — billed only when an address is returned), downloadable media files (audio, video, subtitles, thumbnails), a video's playback availability by country (`include=availability` on youtube/video), batch video/channel/transcript lookups, and video transcripts.",
   twitter:
     "Profiles and X's About-this-account details (profile/about: country the account is based in, sign-up source, username changes, verification breakdown), tweets and their replies, tweet search, hashtag search and account-mention search, user search, a user's media tweets, followers, following, retweeters, communities, community tweets, video transcripts, and AI-powered natural-language X search via Grok with citations.",
   linkedin:
     "Personal profiles (single sub-resources, or one-call bundles: profile/all, profile/complete, profile/with-posts) and company pages (incl. lookup by website domain, also-viewed pages, employee counts by location), posts and post-with-comments, reposts, reactions, group and company posts, post comments and replies, Pulse articles with their comments and reactions, people search (keyword or a search-results URL), company and hashtag search, similar members, structured profile sub-resources (experiences, educations, skills, position skills, top position, honors, certifications, publications, volunteers, recommendations, followed companies/groups/schools/newsletters/Top Voices, images, videos, last activity), jobs (job search, company jobs, jobs a member posted, a job's hiring team, job details), the endorsers of a member's skill, the profile sections languages, projects, patents, organizations, courses, test scores and featured items, up to 25 company pages in one call (company/bulk), company insights and job counts, groups, location/school/industry search, the complete post-history archive walk (profile/posts/archive — metered per post), post transcripts, and the LinkedIn Ad Library (ad details incl. payer and video renditions, ad search). Post lists carry exact publish times, and post search filters by `mentions_company` / `mentions_member`.",
   facebook:
-    "Pages, groups and group posts, posts, comments and replies, photos, reels (incl. the full reels feed with per-item view counts), events and event search, Marketplace (keyword search, location search, item details), video and ad transcripts, keyword search over posts, pages, people, videos and groups (search/*), hashtag and page-mention search, and the full Facebook Ad Library (ads, company ads filterable by publisher platform and ad category, ad search, company search, advertiser profiles). `include=group` on facebook/post fills the group's name and member count.",
+    "Pages, groups and group posts, a group's upcoming events (group/events, `include=details` for start time, venue, hosts and RSVPs), posts, comments and replies (with sticker, GIF and image media), photos, reels (incl. the full reels feed with per-item view counts), events and event search, Marketplace (keyword search, location search, item details), video and ad transcripts, keyword search over posts, pages, people, videos and groups (search/*), hashtag and page-mention search, and the full Facebook Ad Library (ads, company ads filterable by publisher platform and ad category, ad search with canonical post rows, company search, advertiser profiles). `include=group` on facebook/post fills the group's name and member count; `include=details` on facebook/profile adds the verified flag and following count at no extra credit.",
   reddit:
     "Subreddit posts and details, single post detail, post comments, user profiles with their post and comment history, keyword / comment / media search, subreddit discovery search, the cross-source omni-search composite, and post video transcripts.",
   threads:
     "Profiles, posts, post details, post comments, keyword search, and user search.",
   pinterest:
-    "Pins, boards, user boards, keyword search, Pinterest Trends by country (top rising search terms), and Pinterest Save-Button counts for any URL (url-stats).",
+    "Profiles, pins, boards, user boards, keyword search, Pinterest Trends by country (top rising search terms), and Pinterest Save-Button counts for any URL (url-stats).",
   twitch:
     "Streamer profiles, clip details, user videos, and broadcast schedules.",
   snapchat:
     "Public user profiles including subscriber count and bio, plus comments on Spotlight posts.",
   truthsocial: "Profiles, user posts, and post details.",
   telegram:
-    "Public Telegram channel profiles, channel post feeds, single post lookups, and keyword channel discovery (`search`, from a public web index — not real time; optional subscriber join).",
+    "Public Telegram channel profiles, channel post feeds, single post lookups, a post's comments (author, text, date, reactions, `parent_id`, media; newest 100 on page 1, then 50 a page by cursor; a channel with no discussion group answers free with `comments_disabled: true`), and keyword channel discovery (`search`, from a public web index — not real time; optional subscriber join).",
   gab:
     "Gab, the free-speech social network, from public data with no login — profiles, a user's full timeline (original posts, replies and reposts, cursor-paged back years), single posts (reposts and quotes carry the original), post comment threads with nested replies in one list (`parent_id` on every row), and keyword post search, newest first. Every lane is 1 credit and a missing handle or post is a free 404. Useful for monitoring alternative-platform narratives next to X, Truth Social and Telegram.",
   kick: "Clip details including view count, duration, and category.",
@@ -243,9 +243,9 @@ const PLATFORM_DESCRIPTIONS: Record<string, string> = {
   perplexity:
     "Web research via Perplexity Sonar — returns a grounded answer with cited source URLs.",
   google:
-    "Google web search, Google Maps business search (up to 100 places for a keyword in a location), Google Ads Transparency Center (ad details, advertiser search, company ads, an advertiser's verified identity), Google Business Profile (place info, extended cross-source reviews, owner updates, Q&A), and Google Travel hotels (search + rich hotel details).",
+    "Google web search, Google Images, Google Patents, the AI Overview for a query, search autocomplete, Google Maps business search (up to 100 places for a keyword in a location, with rating and opening-hours filters), Google Business Profile (place info, Google Maps reviews by place_id or cid up to 1,000 deep with sort, `since`, phrase and topic filters, an async review history job up to 10,000 reviews, extended cross-source reviews, every review one contributor has written, popular times, photos and videos, the menu, owner updates, Q&A), Google Ads Transparency Center (ad details, advertiser search, company ads, an advertiser's verified identity), keyword volume, and Google Travel hotels (search + rich hotel details).",
   amazon:
-    "Product search, full ASIN product details, on-page reviews, buy-box sellers and offers, Amazon shop/storefront pages, Best Sellers charts by category, current deals, and seller profiles — across ~13 Amazon marketplaces via the country parameter.",
+    "Product search and search suggestions, full ASIN product details, on-page reviews, buy-box sellers and offers, Amazon shop/storefront pages, Best Sellers charts by category, current deals, and seller profiles — across ~13 Amazon marketplaces via the country parameter.",
   google_shopping:
     "Google Shopping product search, full product details, price history for a product, reviews aggregated across retailers, and per-seller offers with itemised pricing.",
   google_news:
@@ -259,13 +259,13 @@ const PLATFORM_DESCRIPTIONS: Record<string, string> = {
   trustpilot:
     "Trustpilot business search and company reviews — brand-reputation data keyed by company domain (shipping, refunds, support sentiment). For product reviews use amazon/reviews or google_shopping/reviews.",
   g2:
-    "G2 software marketplace — product pages by slug or URL, product reviews, category product listings and the full category URL index, vendor (seller) profiles with their product catalogue, and a product URL index for crawling.",
+    "G2 software marketplace — product pages by slug or URL, product reviews (`depth` 1 to 100, no repeated pages; an unknown slug is a free 404 with did-you-mean slugs), category product listings and the full category URL index, vendor (seller) profiles with their product catalogue, and a searchable product URL index for crawling.",
   google_play:
-    "Google Play app search, full app details, app reviews with developer replies, store charts (top free/paid/grossing), a filterable app listings database, search suggestions, and categories/locations/languages reference data.",
+    "Google Play app search, books and audiobooks search, films and shows search, full app details, app reviews with developer replies, store charts (top free/paid/grossing), a filterable app listings database, search suggestions, and categories/locations/languages reference data.",
   app_store:
     "Apple App Store app search, full app details, app reviews, store charts (top free/paid/grossing for iPhone and iPad), a filterable app listings database, search suggestions, and categories/locations/languages reference data.",
   tripadvisor:
-    "Hotels, restaurants, attractions and cruise ships — search and full detail for each, plus traveler reviews with owner replies, review images, and cross-language auto-translation metadata. Also place lookup by URL, destination autocomplete, and the experience types available in a destination.",
+    "Hotels, restaurants and attractions — search and full detail for each — plus cruise details and cruise reviews. Traveler reviews go up to 500 deep newest first (`depth`) with visit month, traveller type, sub-ratings, owner replies, review images and cross-language auto-translation metadata; a place that does not exist is a free 404. Also place lookup by URL, destination autocomplete, and the experience types available in a destination.",
   walmart:
     "Walmart product details, product reviews, keyword search, category browsing, and every seller offering a product — across Walmart marketplaces via the country parameter.",
   target:
@@ -291,7 +291,7 @@ const PLATFORM_DESCRIPTIONS: Record<string, string> = {
   gumtree:
     "Gumtree UK classifieds — listing search and details, similar listings, seller profiles and their active ads, search suggestions, trending searches, the category tree with per-category filters, and location autocomplete plus nearest-location lookup.",
   yelp:
-    "Yelp business profiles by encid, business reviews, business search (compact and full-card variants), and search suggestions.",
+    "Yelp business profiles by 22-character id, name slug or any `/biz/` link (phone, website, claimed and closed flags, amenities, menu link, neighborhoods), business reviews at 1 credit a page (`limit` 1 to 49, `sort` newest/oldest/rating, rating, language, text and Elite filters, hidden not-recommended reviews with owner replies, `review.ext.yelp` votes and reactions), an async review history job for one business, and business search (compact and full-card; `bbox` tiles a region past 240 results; sponsored rows flagged).",
   utility:
     "API self-discovery and planning, all free except one lane — list and search every endpoint (`endpoints`, with a surface `fingerprint`), get exact usage for any one of them (`endpoint`), the cross-cutting parameters that work across endpoints with their prices (`capabilities`), the best endpoint for a task (`find`) or a priced call plan for a goal in plain words (`plan`), identification of any URL, handle or id (`resolve`), an exact credit quote before a call (`estimate`), an explanation of a failed response (`explain-error`), docs search, task recipes, a one-call quickstart (`quickstart`), and an AI-agent context payload (`llms`). The one paid lane is `ai-detection` (1 credit): the probability a text was written by AI.",
   linktree:
@@ -307,17 +307,17 @@ const PLATFORM_DESCRIPTIONS: Record<string, string> = {
   polymarket:
     "Polymarket prediction markets — a direct market search (1 credit), and `research`: a server-side fan-out that expands a topic across multiple queries and ranks the merged events.",
   hackernews:
-    "Story search, story details, story comment trees, and user profiles. Backed by the public Algolia HN API.",
+    "Story search, the front-page feeds (top, new, best, Ask HN, Show HN, job; up to 100 a page), story details and comment trees by id or URL, and user profiles. Backed by the public Algolia HN API.",
   quora:
     "Question search and question details, answer search, Space post search, profile search, and Space/topic search.",
   douyin:
     "Douyin (China's TikTok) — video search, creator profiles and their video feeds, single video detail, video comments and comment replies, creator search, and the hot-search trending board. Most lanes are metered per row returned, so cap `limit` before you call.",
   github:
-    "Users, repositories, user repos, READMEs, releases, issues, pull requests, issue/PR comments, issue/PR search, and composite repo top-issues/dossier + user profile-velocity reports. Backed by the official GitHub REST API.",
+    "Users, repositories (stars, forks, open issues, language, last push), user repos, repository search with GitHub qualifiers (`topic:`, `language:`, `stars:>N`), READMEs, releases, issues and pull requests (state, close reason, merged, labels, full body), issue/PR comments, issue/PR search, and composite repo top-issues/dossier + user profile-velocity reports. Backed by the official GitHub REST API.",
   tavily:
     "Web search with optional LLM-synthesised answer, content extraction from URLs, lightweight sitemap discovery, and full multi-page crawl.",
   naver:
-    "Korea's #1 search portal — search corpora (blog, news, encyclopedia, cafe article, Q&A/KiN, local places, image, web), the Korean-language errata and adult-term classifiers, Naver Data Lab search-trend + shopping-insight time series, and Korean local marketing: Naver Map place rank for keywords from a point, place search, place cards, the newest visitor reviews with free sentiment labels, Naver blog cards with the public daily visitor counter, and a blog's full post list.",
+    "Korea's #1 search portal — search corpora (blog, news, encyclopedia, cafe article, Q&A/KiN, local places, image, web), the Korean-language errata and adult-term classifiers, Naver Data Lab search-trend + shopping-insight time series, and Korean local marketing: Naver Map place rank for keywords from a point, place search, place cards, the newest visitor reviews with free sentiment labels, Naver blog cards with the public daily visitor counter, and a blog's full post list. Also Naver's AI Briefing for a query (ai-overview).",
   xiaohongshu:
     "Xiaohongshu (RED / Little Red Book) — note search, the hot-search trending board, creator profiles and their note lists, full note detail, and top-level note comments. Metered at 5 credits per returned row, so cap `limit` before you call.",
   producthunt:
@@ -329,31 +329,71 @@ const PLATFORM_DESCRIPTIONS: Record<string, string> = {
   airbnb:
     "Airbnb stays — listing search for a place and stay (dates, adults, children, infants, pets), a listing's full card with stay-aware pricing, its guest reviews (free row labels, metered `label` presets), and its availability calendar by month.",
   booking:
-    "Booking.com stays — property search for a destination and stay (dates, adults, children, rooms), a property's full card, and its guest reviews (free row labels, metered `label` presets).",
+    "Booking.com stays — property search for a destination and stay (dates, adults, children, rooms), a property's full card, its rooms and rates for a stay, and its guest reviews (free row labels, metered `label` presets).",
   bing:
-    "Bing web search — the first results page for a query (market, country, language, safe search, time range, device), a domain's rank up to 200 deep, Bing Videos, and search suggestions for a partial query.",
+    "Bing web search — the first results page for a query (market, country, language, safe search, time range, device), a domain's rank up to 200 deep, Bing Images, Bing Videos, Bing Shopping product search and a product with its offers, and search suggestions for a partial query.",
   duckduckgo:
     "DuckDuckGo search — web results (paged), a domain's rank up to 200 deep, News, Videos, Images (size, colour, type, layout, licence filters), the instant answer for a topic, and search suggestions. Region, safe search and time range on every search lane.",
   rumble:
     "Video search, channel videos, video details, video comments, and video transcripts.",
   bluesky:
-    "Profiles, user posts, post details, and keyword post search (newest-first or top, with date, language and author filters) from the AT Protocol social network.",
+    "Profiles, user posts (with a `filter` and a cursor), a user's followers, post details, and keyword post search (newest-first or top, with date, language and author filters) from the AT Protocol social network.",
   spotify:
-    "Artists, tracks, albums, podcasts, podcast episodes, and search across the Spotify catalog.",
+    "Artists, tracks, albums, playlists with their tracks, podcasts, podcast episodes, and search across the Spotify catalog.",
   apple_music:
     "Apple Music catalog search, artist, album, and track details, and the per-country Apple Music charts (top songs, albums, music videos, playlists).",
   search:
     "Meta-search lanes: `everywhere` fuses the social platforms plus news, Bluesky, Quora and Naver (Hangul queries) in a single flat-priced call, with date windows, platform include/exclude, language and country filters, `depth=quick`, row labels and comment/author follow-ups; `POST everywhere` runs a list of searches as one background run, or turns a search into a scheduled watch that delivers only new rows (runs, lists and watches are managed through `socialcrawl_manage` area `search_runs`); `multi` runs each named platform's own native search for one query in one call, priced as the sum of those native pages; `forums` fuses Reddit + Hacker News + Naver KiN/Cafe with top comments inline; `news` plans, localizes, and fans a query out across up to 12 Google News country editions with metered per-leg billing; `creators` fuses TikTok + Threads + Instagram creator discovery, ranked by relevance, followers and verification. LLM-planned, RRF-fused, LLM-reranked, clustered.",
   prism:
-    "Cross-platform composite intelligence — server-side recipes that fan out across many platforms and fold the legs into one unified report. Creator search by niche, market and measured views (`creators`, GET or POST: lookalikes via `similar_to`, handle lists, contact filters, fill-to-limit under `max_credits`), comments under up to 25 post URLs in one call (`post-comments`), multi-platform discovery runs (`discover`: keywords or a plain-language description, inline or as a background run or schedule, never spending past `max_credits`), universal URL lookup, full comment harvesting and new-comment polling on a whole profile (profile/comments), brand-mention and consumer-demand nowcasts, AI share-of-voice / GEO monitoring, crisis radar and post-mortems, cross-source reputation, share-of-voice, creator vetting and creator cards, handle audits, name-to-accounts resolution (find-accounts), handle/link mention search, adverse-post screening, campaign-brief checks, hook/format lift, term earliness across platforms, a no-keyword country trend board, commenter language mix, comment-sourced buyer leads, multi-engine AI consensus answers, org/repo radar, Korea gap analysis, video/app/product intelligence, batch lookups (post-stats, profiles, comment-lookup), and async background jobs of up to 5,000 items (jobs). Each composite emits a per-leg transparency array; pricing is flat or metered per recipe (see the pricing docs topic and the socialcrawl_estimate tool).",
+    "Cross-platform composite intelligence — server-side recipes that fan out across many platforms and fold the legs into one unified report. Creator search by niche, market and measured views (`creators`, GET or POST: lookalikes via `similar_to`, handle lists, contact filters, fill-to-limit under `max_credits`), comments under up to 25 post URLs in one call (`post-comments`), multi-platform discovery runs (`discover`: keywords or a plain-language description, inline or as a background run or schedule, never spending past `max_credits`), universal URL lookup, full comment harvesting and new-comment polling on a whole profile (profile/comments), brand-mention and consumer-demand nowcasts, AI share-of-voice / GEO monitoring, crisis radar and post-mortems, cross-source reputation, share-of-voice, creator vetting and creator cards, handle audits, name-to-accounts resolution (find-accounts), handle/link mention search, adverse-post screening, campaign-brief checks, hook/format lift, term earliness across platforms, a no-keyword country trend board, commenter language mix, comment-sourced buyer leads, multi-engine AI consensus answers, org/repo radar, Korea gap analysis, video/app/product intelligence, batch lookups (post-stats, profiles, comment-lookup), and async background jobs of up to 5,000 items (jobs). Each composite emits a per-leg transparency array; pricing is flat or metered per recipe (see the pricing docs topic and the socialcrawl_estimate tool). Also bulk review history (`POST reviews/bulk`): up to 20,000 Yelp, Tripadvisor, App Store or Google Play items in one background job at 1 credit per started 4 pages, delivered as one gzipped file with a manifest, managed through `socialcrawl_manage` area `review_history`.",
   content_analysis:
     "Cross-web brand-mention search and 6-axis sentiment intelligence over news, blogs, ecommerce, and message boards — paginated mention feeds, sentiment/summary aggregates, rating distributions, phrase and category trends, plus languages/locations/categories/filters reference data.",
   on_page:
     "Single-URL on-page SEO audit — the technical, content, and meta checks for one page in one call.",
   jobs:
-    "Job listings across LinkedIn, Indeed, Bing and Xing — keyword/location search plus single-listing detail for each, LinkedIn organization-id resolution, and salary ranges by job title and country with title suggestions.",
+    "Job listings across LinkedIn, Indeed (with job type, workplace, salary, experience and recency filters), Google Jobs, Bing and Xing — keyword/location search plus single-listing detail — a company's open roles on its own Greenhouse, Lever, Ashby or Workday board (up to 100 a call), Levels.fyi jobs with pay, LinkedIn organization-id resolution, and salary ranges by job title and country with title suggestions.",
   us_congress_trades:
     "US Congress STOCK Act disclosures — searchable trade feeds (all, latest 48h, recent 7d), the members who have disclosed, per-politician summaries and trades, per-ticker stats and trades, per-state delegation trades, and the full statistics suite: party comparison, sectors, issuers, most-active politicians, most-traded tickers, volume over time, unusual activity, buy/sell ratio, and late-filing reporting gaps.",
+  apple_maps:
+    "Apple Maps places — search a map box or around a point, and up to 50 places by id in one call (address parts, categories, review excerpts, guides and photo categories). 1 credit each.",
+  soundcloud:
+    "A SoundCloud track by link — title, artist, plays, likes, comments, reposts, genre, length and artwork. 1 credit.",
+  zillow:
+    "Zillow homes — listing search, a home with its price and tax history (agent, parcel, open houses, price cuts, schools, floor plans and RESO facts), and region and address lookup. 1 credit each.",
+  redfin:
+    "Redfin homes — listing search that walks to your `limit` with photos and descriptions, and a home with its price and tax history (MLS number, price per square foot; detail groups behind opt-in `include=details`).",
+  realtor:
+    "Realtor.com homes for sale or rent — listings from any Realtor.com search link (city, ZIP, neighborhood or rentals, with its filters), and a single home with its description and photo gallery. 1 credit each.",
+  apartments:
+    "Apartments.com rentals — rental search and a building's full card with its units. 1 credit each.",
+  homes:
+    "Homes.com — a single home by link: coordinates, full description, photo gallery, price, status, beds and baths. 1 credit.",
+  yandex:
+    "Yandex web search (10 results a page for up to 10 pages, by Yandex site, language and time range) and Yandex Images (30 a page, colour, type, file type and aspect filters). 1 credit each.",
+  steam:
+    "The Steam store — store search and an app by id (price with the pre-discount price on sale, availability, screenshots, feature categories). 1 credit each.",
+  stackoverflow:
+    "Stack Overflow — question search, a question, its answers, and its comments. 1 credit each.",
+  yahoo:
+    "Yahoo web search — organic results one page at a time (position, title, link, domain, snippet, date when shown), by country and safe search, cursor-paged. 1 credit a page.",
+  baidu:
+    "Baidu web search (China) — organic results 10, 20 or 50 a page, as deep as Baidu's 750th result (position, title, link, domain, snippet, date when shown). 1 credit a page.",
+  wikipedia:
+    "Wikipedia — article search and an article as plain text. 1 credit each.",
+  npm:
+    "The npm registry — package search and a package version (licence, repository, maintainers, dependencies). 1 credit each.",
+  pypi:
+    "PyPI — a Python project release (version, requirements, files, links). 1 credit.",
+  ikea:
+    "IKEA US product search in IKEA's own order, 24 a page for up to 100 pages: name, type, colour, link, images and price in US dollars. 1 credit a page.",
+  kroger:
+    "Kroger grocery product search — the first 24 products for a keyword (UPC, name, brand, description, images, price with the regular price on sale), optionally for one store. 1 credit.",
+  sprouts:
+    "Sprouts Farmers Market — product search and a product by link. 1 credit each.",
+  bestbuy:
+    "Best Buy — a product by link (price with the regular price on sale, SKU, store pickup state with `store_id`). 1 credit.",
+  idealo:
+    "idealo Italy price comparison — product search and a product with every shop offer. 1 credit each.",
 };
 
 const root = resolve(import.meta.dirname, "..");
@@ -890,11 +930,20 @@ if (existsSync(resolve(examplesDir, "endpoints"))) {
   const failures: string[] = [];
   let neutralised = 0;
   let dropped = 0;
+  // The corpus keeps captures of withdrawn lanes (tripadvisor/cruises,
+  // yelp/search/suggestions); a sample ships only for an endpoint this build
+  // carries, so no resource template points at a route that is gone.
+  const shipped = new Set(dump.endpoints.map((e) => `${e.platform}/${e.resource}`));
+  let withdrawn = 0;
   for (const f of readdirSync(resolve(examplesDir, "endpoints")).sort()) {
     if (!f.endsWith(".json")) continue;
     const j = JSON.parse(readFileSync(resolve(examplesDir, "endpoints", f), "utf8")) as Record<string, unknown>;
     if (j.redacted !== true || typeof j.endpoint !== "string") continue;
     const key = j.endpoint.replace(/^\/v1\//, "");
+    if (!shipped.has(key)) {
+      withdrawn++;
+      continue;
+    }
     const { sample, notes } = prepareSample({ endpoint: j.endpoint, data: j.data, pagination: j.pagination, credits_used: j.credits_used, redacted: true });
     if (!sample) {
       dropped++;
@@ -910,7 +959,7 @@ if (existsSync(resolve(examplesDir, "endpoints"))) {
     }
     samples[key] = json;
   }
-  console.log(`samples: ${neutralised} messages neutralised, ${dropped} dropped`);
+  console.log(`samples: ${neutralised} messages neutralised, ${dropped} dropped, ${withdrawn} for endpoints not in this build skipped`);
   if (failures.length > 0 && !excludeFlagged) {
     // The codebase redactor is the only redactor: nothing is rewritten here and nothing is written.
     throw new Error(

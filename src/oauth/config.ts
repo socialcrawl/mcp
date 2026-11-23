@@ -19,12 +19,37 @@ const ALLOWED_ALGORITHMS = new Set([
 ]);
 
 /**
- * Build the OAuth config from env. `undefined` unless SOCIALCRAWL_OAUTH=1.
- * With the flag on, every setting is required and checked up front: a
- * half-configured resource server must fail at boot, not per request.
+ * Production values for everything that is public. Only the key-lookup
+ * secret is private, so it is the one value the owner sets, and setting it is
+ * what turns OAuth on. There is no separate on/off switch (owner rule: env
+ * holds secrets, never behaviour switches). Each default can be overridden
+ * for a local authorization server.
  */
-export function oauthConfigFromEnv(env: Env): OAuthResourceServerConfig | undefined {
-  if (env.SOCIALCRAWL_OAUTH?.trim() !== "1") return undefined;
+export const OAUTH_DEFAULTS = {
+  SOCIALCRAWL_OAUTH_RESOURCE: "https://mcp.socialcrawl.dev/mcp",
+  SOCIALCRAWL_OAUTH_ISSUER: "https://www.socialcrawl.dev",
+  SOCIALCRAWL_OAUTH_JWKS_URL: "https://www.socialcrawl.dev/api/auth/jwks",
+  SOCIALCRAWL_OAUTH_KEY_LOOKUP_URL: "https://www.socialcrawl.dev/api/mcp/key-lookup",
+} as const;
+
+/**
+ * Build the OAuth config from env. `undefined` when
+ * SOCIALCRAWL_OAUTH_KEY_LOOKUP_SECRET is unset: without it no token can be
+ * turned into an API key, so advertising sign-in would strand every client.
+ * Everything set is checked up front: a half-configured resource server must
+ * fail at boot, not per request.
+ */
+export function oauthConfigFromEnv(input: Env): OAuthResourceServerConfig | undefined {
+  const hasSecret = Boolean(input.SOCIALCRAWL_OAUTH_KEY_LOOKUP_SECRET?.trim());
+  if (!hasSecret) {
+    // The retired switch, set without the secret, is a misconfiguration.
+    if (input.SOCIALCRAWL_OAUTH?.trim() === "1") requireValue(input, "SOCIALCRAWL_OAUTH_KEY_LOOKUP_SECRET");
+    return undefined;
+  }
+  const env: Env = { ...input };
+  for (const [name, value] of Object.entries(OAUTH_DEFAULTS)) {
+    if (!env[name]?.trim()) env[name] = value;
+  }
 
   const resource = requireUrl(env, "SOCIALCRAWL_OAUTH_RESOURCE");
   if (resource.hash !== "" || env.SOCIALCRAWL_OAUTH_RESOURCE!.includes("#")) {
@@ -57,7 +82,7 @@ export function oauthConfigFromEnv(env: Env): OAuthResourceServerConfig | undefi
 
 function requireValue(env: Env, name: string): string {
   const value = env[name]?.trim();
-  if (!value) throw new Error(`SOCIALCRAWL_OAUTH=1 requires ${name}`);
+  if (!value) throw new Error(`OAuth requires ${name}`);
   return value;
 }
 

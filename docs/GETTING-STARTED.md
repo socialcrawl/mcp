@@ -6,7 +6,7 @@ A step-by-step guide to using the SocialCrawl MCP server with your AI agent.
 
 ## What You Get
 
-Once installed, your AI agent gains 7 tools that let it interact with 75 platforms and 733 endpoints — social media, commerce, marketplaces & product reviews, retail (Amazon, Walmart, Target, Home Depot, eBay, Klarna, AliExpress, Etsy, Sephora, H&M, Kohl's, Wayfair, Gumtree, Google Shopping), app stores, places, travel & local (Tripadvisor, Yelp, Google Business), business & software reputation (Trustpilot, G2), jobs & salaries, markets & finance, US congressional trading disclosures, on-page SEO audits, web research, full web scraping & browser automation, prediction markets, Google News/Trends, Korean search, cross-platform Prism composites, and a universal meta-search:
+Once installed, your AI agent gains 7 tools that let it interact with 95 platforms and 802 endpoints — social media, commerce, marketplaces & product reviews, retail (Amazon, Walmart, Target, Home Depot, eBay, Klarna, AliExpress, Etsy, Sephora, H&M, Kohl's, Wayfair, Gumtree, Google Shopping), app stores, places, travel & local (Tripadvisor, Yelp, Google Business), business & software reputation (Trustpilot, G2), jobs & salaries, markets & finance, US congressional trading disclosures, on-page SEO audits, web research, full web scraping & browser automation, prediction markets, Google News/Trends, Korean search, cross-platform Prism composites, and a universal meta-search:
 
 - **Find** the right endpoint for a task in plain words (`socialcrawl_find`), and read what it needs and what it returns before calling (`socialcrawl_endpoint`)
 - **Fetch** profiles, posts, comments, search results, trending content, products, reviews, apps, places, analytics, and Prism composites
@@ -143,7 +143,7 @@ The agent calls `socialcrawl_request` with `platform: "instagram"`, `resource: "
 
 > "What social media platforms can you access?"
 
-The agent calls `socialcrawl_find` with no task and shows all 75 platforms, grouped by category, with endpoint counts and credit ranges.
+The agent calls `socialcrawl_find` with no task and shows all 95 platforms, grouped by category, with endpoint counts and credit ranges.
 
 > "Show me all the TikTok endpoints"
 
@@ -169,7 +169,7 @@ The agent calls `socialcrawl_endpoint` with `id: "credits"` and returns the pric
 
 ## Understanding the 7 Tools
 
-Results from the API-calling tools carry `structuredContent` (`ok`, `credits.used`, `credits.remaining`, `paging`, `rows`, `warnings`) beside the text, and a failure sets `isError` with `{ ok: false, code, retryable, reason, fix }`. If the server's bundled catalogue is behind the live API, the next result carries one extra line saying so (and a `warnings` entry); upgrade with `npx -y socialcrawl-mcp@latest`. The remote server can also run in an OAuth mode (preview, off by default) — see `docs/REMOTE-STREAMABLE-HTTP.md` section 10a for the scopes (`socialcrawl:read`, `socialcrawl:spend`, `socialcrawl:manage`) each tool needs.
+Results from the API-calling tools carry `structuredContent` (`ok`, `credits.used`, `credits.remaining`, `paging`, `rows`, `warnings`) beside the text, and a failure sets `isError` with `{ ok: false, code, retryable, reason, fix }`. If the server's bundled catalogue is behind the live API, the next result carries one extra line saying so (and a `warnings` entry); upgrade with `npx -y socialcrawl-mcp@latest`. The remote server can also run in an OAuth mode (on whenever `SOCIALCRAWL_OAUTH_KEY_LOOKUP_SECRET` is set) — see `docs/REMOTE-STREAMABLE-HTTP.md` section 10a for the scopes (`socialcrawl:read`, `socialcrawl:spend`, `socialcrawl:manage`) each tool needs.
 
 Version 2.0.0 has seven tools. The usual path is find → endpoint → estimate → request (or collect).
 
@@ -182,7 +182,7 @@ Version 2.0.0 has seven tools. The usual path is find → endpoint → estimate 
 - `platform` (optional) — only that platform's endpoints. With no `task`, lists that platform's endpoints.
 - `limit` (optional) — how many endpoints to return (1-10, default 3).
 
-With no arguments it lists the 75 platforms.
+With no arguments it lists the 95 platforms.
 
 **Output:** The best endpoints, each with `params_filled` (taken from the task), `params_missing`, `credits` (`min`, `max`, and the `hold` for the filled params; `estimate` when the API quoted it) and `call`, the exact `socialcrawl_request` (or `socialcrawl_manage`) call to make once nothing is missing.
 
@@ -327,7 +327,7 @@ The arguments are checked against each area's rules before anything is sent, so 
 
 Every API request costs credits, billed one of three ways.
 
-**Ladder** — the tier rate, charged per request. This covers 474 of the 733 endpoints.
+**Ladder** — the tier rate, charged per request. This covers 532 of the 802 endpoints.
 
 | Tier | Cost | What it covers |
 |------|------|----------------|

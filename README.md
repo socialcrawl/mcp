@@ -48,9 +48,11 @@ claude mcp add --scope user --transport http socialcrawl https://mcp.socialcrawl
 
 **Cursor / Windsurf / VS Code** — choose the HTTP ("streamable-http") server type with the same URL and header. `x-api-key: sc_your_key_here` works as an alternative header.
 
-The discovery tools (`socialcrawl_find`, `socialcrawl_endpoint`, `socialcrawl_estimate`) work without a key, so you can explore before signing up. claude.ai custom connectors (Settings → Connectors) require OAuth. An OAuth 2.1 resource-server mode is in preview and off by default (`SOCIALCRAWL_OAUTH=1`; see `docs/REMOTE-STREAMABLE-HTTP.md`); until it is enabled on the hosted server, use the header-based setup above.
+The discovery tools (`socialcrawl_find`, `socialcrawl_endpoint`, `socialcrawl_estimate`) work without a key, so you can explore before signing up. claude.ai custom connectors (Settings → Connectors) require OAuth. The server has an OAuth 2.1 resource-server mode that turns on whenever `SOCIALCRAWL_OAUTH_KEY_LOOKUP_SECRET` is set (see `docs/REMOTE-STREAMABLE-HTTP.md`); until it is enabled on the hosted server, use the header-based setup above. The key header keeps working after OAuth is enabled.
 
 Prefer running it locally? Every stdio option below works exactly as before.
+
+To label this server's spend, set `SOCIALCRAWL_CLIENT_TAG` (stdio) or send an `x-client-tag` header (remote): 1-64 letters, digits, `.`, `_`, `:` or `-`. It is stored on every charge, so `socialcrawl_account` `view: "usage"` with `group_by: "tag"` shows spend per tag.
 
 ### npm
 
@@ -153,7 +155,7 @@ Restart your AI client after saving the configuration.
 
 `socialcrawl-mcp` is an [MCP (Model Context Protocol)](https://modelcontextprotocol.io) server that connects AI agents to the [SocialCrawl API](https://socialcrawl.dev) — a unified data API over social, commerce, jobs, finance, research and web data. `socialcrawl_find` with no task lists every platform; `socialcrawl_account` view `freshness` shows the live counts.
 
-Retrieve profiles, posts, comments, search results, trending content, and analytics from TikTok, Instagram, YouTube, Twitter/X, LinkedIn, Reddit, Threads, Douyin, Xiaohongshu, Telegram, Quora, Bluesky, Apple Music, GitHub, Hacker News, Product Hunt, Polymarket, and many more platforms. Pull products, offers, price history, reviews, and sellers from Amazon, Walmart, Target, Home Depot, eBay, Klarna, AliExpress, Etsy, Sephora, H&M, Kohl's, Wayfair, Gumtree, and Google Shopping; apps, charts, and reviews from Google Play and the Apple App Store; hotels, restaurants, attractions, cruises, and traveler reviews from Tripadvisor, plus local business data from Yelp and Google Business; brand reputation from Trustpilot and software reviews from G2; job listings and salary bands from LinkedIn, Indeed, Bing, and Xing; market quotes, price history, financial statements, and options chains; US congressional trading disclosures; Korean search and Data Lab trend series from Naver; cross-web brand mentions with sentiment via Content Analysis; Google News headlines and Google Trends interest curves — plus web research via Tavily and Perplexity, AI-powered X search via Grok, on-page SEO audits, and a single `/search/everywhere` endpoint that fans out across the major social platforms, news, Quora and Naver in one call. New in 2.2.0: Weibo, Goodreads, Airbnb, Booking.com, Bing and DuckDuckGo.
+Retrieve profiles, posts, comments, search results, trending content, and analytics from TikTok, Instagram, YouTube, Twitter/X, LinkedIn, Reddit, Threads, Douyin, Xiaohongshu, Telegram, Quora, Bluesky, Apple Music, GitHub, Hacker News, Product Hunt, Polymarket, and many more platforms. Pull products, offers, price history, reviews, and sellers from Amazon, Walmart, Target, Home Depot, eBay, Klarna, AliExpress, Etsy, Sephora, H&M, Kohl's, Wayfair, Gumtree, and Google Shopping; apps, charts, and reviews from Google Play and the Apple App Store; hotels, restaurants, attractions, cruises, and traveler reviews from Tripadvisor, plus local business data from Yelp and Google Business; brand reputation from Trustpilot and software reviews from G2; job listings and salary bands from LinkedIn, Indeed, Bing, and Xing; market quotes, price history, financial statements, and options chains; US congressional trading disclosures; Korean search and Data Lab trend series from Naver; cross-web brand mentions with sentiment via Content Analysis; Google News headlines and Google Trends interest curves — plus web research via Tavily and Perplexity, AI-powered X search via Grok, on-page SEO audits, and a single `/search/everywhere` endpoint that fans out across the major social platforms, news, Quora and Naver in one call. New in 2.2.0: Weibo, Goodreads, Airbnb, Booking.com, Bing and DuckDuckGo. New in 2.3.0: 20 more platforms — Zillow, Redfin, Realtor.com, Apartments.com, Homes.com, Apple Maps, Yahoo, Yandex, Baidu, Wikipedia, Stack Overflow, npm, PyPI, Steam, SoundCloud, IKEA, Kroger, Sprouts, Best Buy and idealo — plus Google Maps reviews and review history, company job boards, bulk review history, and every price change since 2.2.0.
 
 New in v2.0.0: **seven tools instead of eleven** (`socialcrawl_find`, `socialcrawl_endpoint`, `socialcrawl_estimate`, `socialcrawl_request`, `socialcrawl_collect`, `socialcrawl_account`, `socialcrawl_manage`). See [Available Tools](#available-tools) for the 1.x → 2.0 mapping and [CHANGELOG.md](CHANGELOG.md) for every release.
 
@@ -427,35 +429,35 @@ Pass an `idempotencyKey` to `socialcrawl_request` (UUIDv4 recommended) to make t
 | Platform | Data Available |
 |----------|----------------|
 | **LinkedIn** | Profiles (single sub-resources or one-call bundles: all, complete, with-posts) & company pages (incl. lookup by domain, also-viewed, employee counts), posts & post-with-comments, reposts, reactions, comments & replies, Pulse articles with comments and reactions, people search (keyword or search-URL), company & hashtag search, similar members, profile sub-resources (experience, education, skills, position skills, certifications, followed schools/newsletters/Top Voices, last activity…), jobs (search, company jobs, jobs a member posted, hiring team, details), company insights, groups, the complete post-history archive (metered per post), transcripts, Ad Library, profile-360 |
-| **Prism** | Cross-platform composites — URL lookup, comment harvesting, batch post-stats/profile/comment lookup, async background jobs of up to 5,000 items, handle-audit, name→accounts resolution (find-accounts), handle/link mentions, adverse-post screening, campaign-brief checks, hook/format lift, term earliness, a no-keyword country trend board, commenter language mix, comment-sourced buyer leads, brand mentions, demand signals, AI visibility, crisis radar/post-mortem, reputation, share-of-voice, creator vetting & creator cards, org radar, Korea gap, AI consensus answers, video/app/product intelligence |
+| **Prism** | Cross-platform composites — URL lookup, comment harvesting, batch post-stats/profile/comment lookup, async background jobs of up to 5,000 items (or 1,000 calls of any GET endpoint), bulk review history for up to 20,000 Yelp/Tripadvisor/App Store/Google Play items (`reviews/bulk`), handle-audit, name→accounts resolution (find-accounts), handle/link mentions, adverse-post screening, campaign-brief checks, hook/format lift, term earliness, a no-keyword country trend board, commenter language mix, comment-sourced buyer leads, brand mentions, demand signals, AI visibility, crisis radar/post-mortem, reputation, share-of-voice, creator vetting & creator cards, org radar, Korea gap, AI consensus answers, video/app/product intelligence |
 | **Instagram** | Profiles, account transparency (profile/about), posts, reels, comments & comment replies, highlights, stories, tagged & location feeds, followers/following, similar accounts, post likers, reshare stats, one-call reels/posts feeds with share counts, engagement analytics, universal + popular-post search, reels/hashtag/profile/location/music search (reel search with creator cards via `include=creator`), on-screen text (OCR), trending, transcripts, profile-360 |
 | **TikTok** | Profiles, videos, comments & replies, on-screen text extraction, keyword/hashtag/user/music search + suggestions, hashtag details, trending (global or in-country For You), TikTok's own popular-hashtag and Top Videos boards, audience, similar accounts, followers, liked videos, playlists & collections, place feeds, effects, live, songs, transcripts, Ad Library, profile-360 |
-| **Facebook** | Pages, groups & group posts, posts, comments & replies, photos, reels (incl. full reels feed with view counts), events & event search, Marketplace, keyword search over posts/pages/people/videos/groups, transcripts, full Ad Library |
-| **YouTube** | Channels, videos, shorts, comments & replies, sponsors, playlists & items, community posts, search (advanced + autocomplete), trending, live streams, channel contact email lookup, media files (audio/video/subtitles/thumbnails), transcripts, batch videos/channels/transcripts, profile-360 |
+| **Facebook** | Pages, groups & group posts, a group's upcoming events (with details), posts, comments & replies (with sticker/GIF/image media), photos, reels (incl. full reels feed with view counts), events & event search, Marketplace, keyword search over posts/pages/people/videos/groups, transcripts, full Ad Library |
+| **YouTube** | Channels, videos, shorts, comments & replies, sponsors, playlists & items, community posts, search (advanced with `features`, autocomplete), search inside one channel, channel podcasts, trending, live streams, `sort=oldest` on videos and shorts, channel contact email lookup, media files (audio/video/subtitles/thumbnails), transcripts, batch videos/channels/transcripts, profile-360 |
 | **Web Scraping** | Scrape, web search, site map, LLM extract, async crawl/batch-scrape/agent jobs with per-page error feeds, change monitors, interactive browser sessions, document parse — driven by `socialcrawl_manage` (area `web`) |
 | **US Congress Trades** | US Congress STOCK Act disclosures — trade feeds (all/48h/7d), members, per-politician and per-ticker stats and trades, state delegations, and the full statistics suite (party, sectors, issuers, volume, unusual activity, buy/sell ratio, late filings) |
 | **Klarna** | Product details and every merchant offer, keyword search + suggestions, user and professional reviews with score overviews, price history, product comparison, category browsing with filters/keywords/buying guides, store listings |
-| **Tripadvisor** | Hotels, restaurants, attractions and cruise ships — search and full detail for each, traveler reviews with owner replies, place lookup by URL, destination autocomplete, experience types |
+| **Tripadvisor** | Hotels, restaurants and attractions — search and full detail for each — plus cruise details and reviews; traveler reviews up to 500 deep with visit month, traveller type, sub-ratings and owner replies; place lookup by URL, destination autocomplete, experience types |
 | **Twitter/X** | Profiles, tweets and replies, tweet & user search, user media, followers, following, retweeters, communities, video transcripts, AI search via Grok, profile-360 |
 | **Naver** | Korea's #1 portal — blog, news, encyclopedia, cafe, KiN, local, image, web search, errata & adult classifiers, Data Lab search-trend & shopping-insight series, brief |
 | **Reddit** | Subreddits, post detail, comments, user profiles with post and comment history, keyword/comment/media search, subreddit discovery, transcripts, omni-search VoC sweep |
-| **GitHub** | Users, repos, issues, PRs, READMEs, releases, search, repo dossier, user profile-velocity |
+| **GitHub** | Users, repos (stars, forks, open issues, language), repository search with qualifiers, issues and PRs (state, merged, labels, full body), READMEs, releases, search, repo dossier, user profile-velocity |
 | **Gumtree** | UK classifieds — listing search and details, similar listings, seller profiles and their ads, search suggestions, trending searches, category tree with filters, location lookup |
-| **Jobs** | Job search and listing detail across LinkedIn, Indeed, Bing and Xing, LinkedIn organization-id resolution, and salary ranges by title and country |
+| **Jobs** | Job search and listing detail across LinkedIn, Indeed (with job type, workplace, salary and recency filters), Google Jobs, Bing and Xing; a company's open roles on Greenhouse, Lever, Ashby or Workday; Levels.fyi jobs with pay; LinkedIn organization-id resolution; salary ranges by title and country |
 | **Sephora** | Product details, reviews, keyword search + suggestions, category tree browsing, brand listings and per-brand products, store lookup, per-SKU in-store availability |
 | **Content Analysis** | Cross-web brand mentions, sentiment, rating distributions, phrase/category trends |
-| **Google** | Web search, Ads Transparency, Business Profile (info, reviews, updates, Q&A), Travel hotels |
+| **Google** | Web search, Images, Patents, AI Overview, autocomplete, Maps business search (rating and opening-hours filters), Business Profile (info, Maps reviews up to 1,000 deep with sort/since/phrase/topic filters, an async review history up to 10,000 reviews, extended reviews, contributor reviews, popular times, photos, menu, updates, Q&A), Ads Transparency, keyword volume, Travel hotels |
 | **AliExpress** | Product details, keyword search, similar products, reviews, per-SKU shipping, hot products, featured promotions, category tree |
 | **Apple App Store** | App search, search suggestions, app details, reviews, charts, listings database, reference data |
-| **Google Play** | App search, search suggestions, app details, reviews, charts, listings database, reference data |
-| **Amazon** | Product search, ASIN details, reviews, sellers, shop pages, Best Sellers charts, current deals, seller profiles — ~13 marketplaces |
+| **Google Play** | App search, books and audiobooks search, films and shows search, search suggestions, app details, reviews with developer replies, charts, listings database, reference data |
+| **Amazon** | Product search and suggestions, ASIN details, reviews, sellers, shop pages, Best Sellers charts, current deals, seller profiles — ~13 marketplaces |
 | **Douyin** | China's TikTok — video search, creator profiles and feeds, video detail, comments and comment replies, creator search, hot-search board (mostly metered per row) |
 | **Finance** | Instrument quotes, ticker search, markets overview, instrument news, daily price history, company financial statements, options chains |
-| **G2** | Software marketplace — product pages, reviews, category listings and the category index, vendor profiles and their catalogue, product URL index |
+| **G2** | Software marketplace — product pages, reviews (`depth` 1-100, did-you-mean on an unknown slug), category listings and the category index, vendor profiles and their catalogue, a searchable product URL index |
 | **Quora** | Question search and detail, answer search, Space post search, profile search, Space/topic search |
 | **H&M** | Keyword search + suggestions, store listings by country, countries/languages, category tree, per-product supplier and factory disclosure |
-| **Pinterest** | Pins, boards, user boards, search, Pinterest Trends by country, URL save-counts |
-| **Spotify** | Artists, tracks, albums, podcasts, episodes, search |
+| **Pinterest** | Profiles, pins, boards, user boards, search, Pinterest Trends by country, URL save-counts |
+| **Spotify** | Artists, tracks, albums, playlists with tracks, podcasts, episodes, search |
 | **Threads** | Profiles, posts, post comments, keyword search, user search |
 | **Utility** | Free API self-discovery — quickstart, endpoint catalogue, per-endpoint usage guide, cross-cutting capabilities index, plain-words call planner, LLM context payload. 0 credits, served from the live registry. Behind `socialcrawl_find`, `socialcrawl_endpoint`, `socialcrawl_estimate` and `socialcrawl_account` |
 | **Xiaohongshu** | RED / Little Red Book — note search, hot-search board, creator profiles and their notes, note detail, top-level comments (5cr per returned row) |
@@ -467,16 +469,16 @@ Pass an `idempotencyKey` to `socialcrawl_request` (UUIDv4 recommended) to make t
 | **TikTok Shop** | Products, reviews, listings, search, creator showcases |
 | **Universal Search** | One query fanned out across many platforms (20cr flat) — with date windows, platform include/exclude, languages, country and `depth=quick`; lists of up to 100 searches as one background run and scheduled watches that deliver only new rows (`POST`, managed with `socialcrawl_manage` area `search_runs`); `multi` — each named platform's own native search in one call at the sum of their page prices; forums lane; multi-country news lane (metered); creator-discovery lane across TikTok/Threads/Instagram |
 | **Walmart** | Product details, reviews, keyword search, category browsing, seller offers |
-| **Yelp** | Business profiles by encid, business reviews, business search (compact and full-card), search suggestions |
-| **Bluesky** | Profiles, user posts, post details, keyword post search |
+| **Yelp** | Business profiles by id, name slug or any `/biz/` link (phone, website, amenities, neighborhoods), reviews at 1 credit a page (`limit`, `sort`, rating/language/text filters, hidden not-recommended reviews), an async review history, business search (compact and full-card, `bbox` tiling past 240 results) |
+| **Bluesky** | Profiles, user posts (filter + cursor), followers, post details, keyword post search |
 | **Etsy** | Listings by id or URL, a shop's catalogue, similar listings, search suggestions |
-| **Hacker News** | Story search, story, comment tree, profile |
+| **Hacker News** | Story search, front-page feeds (top, new, best, Ask, Show, job), story and comment tree by id or URL, profile |
 | **Home Depot** | Keyword search, product details by item id or URL (store/zip-aware pricing), reviews, store lookup by ZIP |
 | **Tavily** | Web search (with LLM answer), URL extraction, sitemap, full crawl |
 | **Twitch** | Profiles, clips, videos, schedules |
 | **Google Trends** | Interest-over-time (explore), rising/breakout related queries, and Trending Now by location |
 | **Kwai** | Profiles, posts |
-| **Telegram** | Public channel profiles, channel post feeds, single post lookup |
+| **Telegram** | Public channel profiles, channel post feeds, single post lookup, post comments (newest 100, then 50 a page), channel discovery |
 | **Truth Social** | Profiles, posts |
 | **Wayfair** | Product search, product details by SKU, reviews |
 | **eBay** | Listing search incl. sold/completed with realised prices, listing details |
@@ -496,9 +498,29 @@ Pass an `idempotencyKey` to `socialcrawl_request` (UUIDv4 recommended) to make t
 | **Weibo** | Accounts, an account's posts, posts, comments and replies, post search back through time, account search, hot-search list |
 | **Goodreads** | Books by id/URL/ISBN, reader reviews (free labels), editions, review comments, search, authors and their books, quotes, series, Listopia lists |
 | **Airbnb** | Listing search for a place and stay, listing cards, guest reviews (free labels), availability calendars |
-| **Booking.com** | Property search for a destination and stay, property cards, guest reviews (free labels) |
-| **Bing** | Web results, domain rank up to 200 deep, videos, search suggestions |
+| **Booking.com** | Property search for a destination and stay, property cards, rooms and rates for a stay, guest reviews (free labels) |
+| **Bing** | Web results, domain rank up to 200 deep, images, videos, Shopping search and product offers, search suggestions |
 | **DuckDuckGo** | Web results, domain rank up to 200 deep, news, videos, images, instant answers, suggestions |
+| **Zillow** | Listing search, a home with price and tax history (agent, parcel, open houses, schools, floor plans), region and address lookup |
+| **Redfin** | Listing search to your `limit` with photos, a home with price and tax history (opt-in `include=details`) |
+| **Realtor.com** | Homes for sale or rent from any search link, a home's full card |
+| **Apartments.com** | Rental search, a building with its units |
+| **Homes.com** | A home's full card by link |
+| **Apple Maps** | Place search in a map box or around a point, up to 50 places by id |
+| **Yahoo** | Web results |
+| **Yandex** | Web results and Images |
+| **Baidu** | Web results up to the 750th |
+| **Wikipedia** | Article search, an article as plain text |
+| **Stack Overflow** | Question search, a question, its answers and comments |
+| **npm** | Package search, a package version |
+| **PyPI** | A project release |
+| **Steam** | Store search, an app by id |
+| **SoundCloud** | A track by link |
+| **IKEA** | Product search |
+| **Kroger** | Product search |
+| **Sprouts** | Product search, a product by link |
+| **Best Buy** | A product by link |
+| **idealo** | Italy price comparison — product search, a product with every shop offer |
 
 `socialcrawl_find` with no task lists every platform with its live endpoint count.
 

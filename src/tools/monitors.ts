@@ -28,6 +28,7 @@ export type MonitorAction =
   | "export"
   | "pause"
   | "resume"
+  | "update"
   | "delete";
 
 export interface MonitorTrack {
@@ -55,6 +56,10 @@ export interface MonitorsParams {
   track?: MonitorTrack;
   webhook_format?: "full" | "rows";
   webhook_rows?: "all" | "new";
+  /** create/update/pause/resume: whole credits a month, 1-10,000,000; null (update) removes the cap. */
+  max_credits_per_month?: number | null;
+  /** create/update/pause/resume: a daily email digest of runs, or off (default). */
+  email_digest?: "off" | "daily";
   // list / runs filters
   status?: string;
   cursor?: string;
@@ -67,6 +72,8 @@ export interface MonitorsParams {
   row?: string;
   // export
   format?: "csv" | "ndjson";
+  /** export: "long" (default, one line per run, row and metric) or "rows" (one line per run and row). */
+  shape?: "long" | "rows";
 }
 
 const ACTIONS: readonly MonitorAction[] = [
@@ -78,6 +85,7 @@ const ACTIONS: readonly MonitorAction[] = [
   "export",
   "pause",
   "resume",
+  "update",
   "delete",
 ];
 
@@ -88,8 +96,17 @@ const ID_ACTIONS = new Set<MonitorAction>([
   "export",
   "pause",
   "resume",
+  "update",
   "delete",
 ]);
+
+/** The PATCH fields beside `status` (api modules/monitors/schema.ts). */
+function capAndDigest(input: MonitorsParams): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (input.max_credits_per_month !== undefined) out.max_credits_per_month = input.max_credits_per_month;
+  if (input.email_digest !== undefined) out.email_digest = input.email_digest;
+  return out;
+}
 
 /** Limits from track-paths.ts, enforced locally so a bad body costs no round trip. */
 export const MONITOR_TRACK_LIMITS = { maxMetrics: 20, maxRows: 200 } as const;
@@ -251,6 +268,10 @@ export async function monitors(ctx: ApiContext, input: MonitorsParams, opts: { d
       if (input.webhook_secret) body.webhook_secret = input.webhook_secret;
       if (input.webhook_format) body.webhook_format = input.webhook_format;
       if (input.webhook_rows) body.webhook_rows = input.webhook_rows;
+      if (input.max_credits_per_month === null) {
+        return "Error: `max_credits_per_month` on create is a whole number from 1 to 10,000,000; leave it out for no cap (null only removes a cap on update).";
+      }
+      Object.assign(body, capAndDigest(input));
 
       response = await send({ method: "POST", path: "/v1/monitors", body });
       label = "POST /v1/monitors";
@@ -304,7 +325,7 @@ export async function monitors(ctx: ApiContext, input: MonitorsParams, opts: { d
         return "Error: `format` for export is 'csv' (default) or 'ndjson'.";
       }
       const format = input.format ?? "csv";
-      const query = pruneQuery({ format, from: input.from, to: input.to });
+      const query = pruneQuery({ format, shape: input.shape, from: input.from, to: input.to });
       response = await send({ method: "GET", path: `/v1/monitors/${id}/export`, query });
       label = `GET /v1/monitors/${input.id}/export (${format})`;
       break;
@@ -316,9 +337,19 @@ export async function monitors(ctx: ApiContext, input: MonitorsParams, opts: { d
       response = await send({
         method: "PATCH",
         path: `/v1/monitors/${id}`,
-        body: { status },
+        body: { status, ...capAndDigest(input) },
       });
       label = `PATCH /v1/monitors/${input.id} (${status})`;
+      break;
+    }
+
+    case "update": {
+      const body = capAndDigest(input);
+      if (Object.keys(body).length === 0) {
+        return "Error: Missing required parameter(s): update changes `max_credits_per_month` (null removes the cap) and/or `email_digest` (off | daily); use pause/resume for the status. Nothing was sent.";
+      }
+      response = await send({ method: "PATCH", path: `/v1/monitors/${id}`, body });
+      label = `PATCH /v1/monitors/${input.id}`;
       break;
     }
 
