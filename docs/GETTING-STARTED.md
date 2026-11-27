@@ -169,7 +169,7 @@ The agent calls `socialcrawl_endpoint` with `id: "credits"` and returns the pric
 
 ## Understanding the 7 Tools
 
-Results from the API-calling tools carry `structuredContent` (`ok`, `credits.used`, `credits.remaining`, `paging`, `rows`, `warnings`) beside the text, and a failure sets `isError` with `{ ok: false, code, retryable, reason, fix }`. If the server's bundled catalogue is behind the live API, the next result carries one extra line saying so (and a `warnings` entry); upgrade with `npx -y socialcrawl-mcp@latest`. The remote server can also run in an OAuth mode (on whenever `SOCIALCRAWL_OAUTH_KEY_LOOKUP_SECRET` is set) — see `docs/REMOTE-STREAMABLE-HTTP.md` section 10a for the scopes (`socialcrawl:read`, `socialcrawl:spend`, `socialcrawl:manage`) each tool needs.
+Results from the API-calling tools carry `structuredContent` (`ok`, `credits.used`, `credits.remaining`, `paging`, `rows`, `warnings`) beside the text, and a failure sets `isError` with `{ ok: false, code, retryable, reason, fix }`. If the server's bundled catalogue is behind the live API, the next result carries one extra line saying so (and a `warnings` entry); upgrade with `npx -y socialcrawl-mcp@latest`. The hosted server also accepts OAuth sign-in, live since 27/11/2026. See `docs/REMOTE-STREAMABLE-HTTP.md` section 10a for the scopes (`socialcrawl:read`, `socialcrawl:spend`, `socialcrawl:manage`) each tool needs.
 
 Version 2.0.0 has seven tools. The usual path is find → endpoint → estimate → request (or collect).
 

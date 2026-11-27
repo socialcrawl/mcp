@@ -15,7 +15,7 @@
       "headers": [
         {
           "name": "Authorization",
-          "description": "Bearer <SOCIALCRAWL_API_KEY>. Optional — discovery tools work without it. Get a free key at socialcrawl.dev (100 credits, no credit card required).",
+          "description": "Bearer <SOCIALCRAWL_API_KEY>. Optional. Discovery tools work without it, and clients that support OAuth can sign in instead. Get a free key at socialcrawl.dev (100 credits, no credit card required).",
           "isRequired": false,
           "isSecret": true
         }

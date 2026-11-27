@@ -390,8 +390,14 @@ Discovery tools work with no key, so you can explore before signing up.
 
 ---
 
-## 10a. OAuth (preview)
+## 10a. OAuth (live on the hosted server since 27/11/2026)
 
+> **27/11/2026: live.** `SOCIALCRAWL_OAUTH_KEY_LOOKUP_SECRET` is set on the
+> Railway `mcp` service. `/.well-known/oauth-protected-resource/mcp` answers 200,
+> an anonymous `socialcrawl_find` is served, an anonymous `socialcrawl_account`
+> gets the 401 with `WWW-Authenticate`, and a claude.ai connector signed in and
+> read the balance. The history below is how it got there.
+>
 > **Status (17/11/2026, ONB-01): on whenever `SOCIALCRAWL_OAUTH_KEY_LOOKUP_SECRET`
 > is set, off otherwise.** There is no `SOCIALCRAWL_OAUTH=1` switch any more, and
 > the variable is ignored, except that `SOCIALCRAWL_OAUTH=1` without the secret

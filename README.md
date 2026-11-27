@@ -23,7 +23,11 @@
 
 ### Remote server (hosted — no install)
 
-Connect straight to the hosted Streamable HTTP endpoint — nothing to install or run:
+Connect straight to the hosted Streamable HTTP endpoint. There is nothing to install or run.
+
+**Sign in instead of a key.** The hosted server supports OAuth sign-in. Add `https://mcp.socialcrawl.dev/mcp` to your client and sign in with your SocialCrawl account. The client gets a key of its own, which you can cap or disconnect under Dashboard → Connected apps. claude.ai, ChatGPT and Perplexity take the URL as a custom connector. The steps for every client are at [socialcrawl.dev/docs/mcp/sign-in](https://www.socialcrawl.dev/docs/mcp/sign-in).
+
+**Or send your key in a header**, for agents, scripts and CI:
 
 **Claude Code** (works in the CLI *and* Claude Code on the web / cloud sandboxes)
 
@@ -48,7 +52,7 @@ claude mcp add --scope user --transport http socialcrawl https://mcp.socialcrawl
 
 **Cursor / Windsurf / VS Code** — choose the HTTP ("streamable-http") server type with the same URL and header. `x-api-key: sc_your_key_here` works as an alternative header.
 
-The discovery tools (`socialcrawl_find`, `socialcrawl_endpoint`, `socialcrawl_estimate`) work without a key, so you can explore before signing up. claude.ai custom connectors (Settings → Connectors) require OAuth. The server has an OAuth 2.1 resource-server mode that turns on whenever `SOCIALCRAWL_OAUTH_KEY_LOOKUP_SECRET` is set (see `docs/REMOTE-STREAMABLE-HTTP.md`); until it is enabled on the hosted server, use the header-based setup above. The key header keeps working after OAuth is enabled.
+The discovery tools (`socialcrawl_find`, `socialcrawl_endpoint`, `socialcrawl_estimate`) work without a key or a sign-in, so you can explore before signing up. The key header and sign-in both work on the hosted server. How the sign-in works (an OAuth 2.1 resource server, on since 27/11/2026) is in `docs/REMOTE-STREAMABLE-HTTP.md` section 10a.
 
 Prefer running it locally? Every stdio option below works exactly as before.
 

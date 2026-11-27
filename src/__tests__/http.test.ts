@@ -172,6 +172,13 @@ describe("Streamable HTTP endpoint", () => {
     expect(body.status).toBe("ok");
     expect(body.name).toBe("socialcrawl-mcp");
   });
+
+  it("serves the OpenAI Apps domain-verification token as plain text", async () => {
+    const res = await fetch(`${origin}/.well-known/openai-apps-challenge`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("text/plain");
+    expect(await res.text()).toBe("Kt1HUZBedz6_KD-TQLluvPVN4hxxHkhW5toy8pq_hq0");
+  });
 });
 
 describe("rate limiting", () => {

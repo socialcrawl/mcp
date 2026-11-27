@@ -36,6 +36,9 @@ export interface AppConfig {
   oauth?: OAuthResourceServerConfig | null;
 }
 
+/** Token shown in the OpenAI platform's "Domain verification" panel for the SocialCrawl plugin. */
+const OPENAI_APPS_CHALLENGE_TOKEN = "Kt1HUZBedz6_KD-TQLluvPVN4hxxHkhW5toy8pq_hq0";
+
 export function buildApp(config: AppConfig): express.Express {
   const oauth = config.oauth === undefined ? oauthConfigFromEnv(process.env) : (config.oauth ?? undefined);
   const app = express();
@@ -174,6 +177,13 @@ export function buildApp(config: AppConfig): express.Express {
 
   app.get("/healthz", (_req, res) => {
     res.json({ status: "ok", name: SERVER_NAME, version: SERVER_VERSION });
+  });
+
+  // OpenAI Apps (ChatGPT plugin) domain verification, 27/11/2026. The portal
+  // fetches this origin-root URL and expects the token as the whole body. The
+  // token is public by design, so it lives here rather than in an env var.
+  app.get("/.well-known/openai-apps-challenge", (_req, res) => {
+    res.type("text/plain").send(OPENAI_APPS_CHALLENGE_TOKEN);
   });
 
   // Error handler: malformed JSON / oversized bodies otherwise fall through to

@@ -4,6 +4,16 @@ All notable changes to `socialcrawl-mcp` are documented here. The format
 loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `GET /.well-known/openai-apps-challenge` serves the OpenAI Apps domain-verification token as plain text, for the ChatGPT plugin listing.
+
+### Changed
+
+- OAuth sign-in is live on the hosted server since 27/11/2026. The README, `docs/GETTING-STARTED.md`, `docs/REMOTE-STREAMABLE-HTTP.md` and the registry entry's header description now say a client can sign in instead of sending a key.
+
 ## [2.3.0] - 2026-11-23
 
 Re-synced with the backend registry: 75/733 → **95 platforms / 802 endpoints** (UPGRADE-LOG API-106 to API-230). Review history on Google Maps and Yelp, bulk review jobs, stored discover lists, the monitors cap and digest, and the client tag sit outside the registry, so they were written by hand from the route code.
