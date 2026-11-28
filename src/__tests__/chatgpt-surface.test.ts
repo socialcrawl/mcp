@@ -12,6 +12,8 @@ import {
   ACCOUNT_BALANCE_TOOL,
   CONFIRM_SPEND_ARG,
   EXCLUDED_FROM_ENDPOINT_SURFACE,
+  SAVE_TOOLS,
+  TOOL_TITLES,
   createEndpointServer,
   endpointTools,
 } from "../endpoint-surface.js";
@@ -49,17 +51,80 @@ describe("endpointTools: one tool per endpoint", () => {
   const byKey = (method: string, id: string) =>
     tools.find((t) => t.endpoint.method === method && `${t.endpoint.platform}/${t.endpoint.resource}` === id);
 
-  it("has a tool for every bundled endpoint except the generic job runner", () => {
+  it("has a tool for every bundled endpoint except the generic job runner, plus the save tools", () => {
     expect(EXCLUDED_FROM_ENDPOINT_SURFACE.has("POST prism/jobs")).toBe(true);
-    expect(tools).toHaveLength(ENDPOINTS.length - EXCLUDED_FROM_ENDPOINT_SURFACE.size);
+    expect(tools).toHaveLength(ENDPOINTS.length - EXCLUDED_FROM_ENDPOINT_SURFACE.size + SAVE_TOOLS.length);
+    const covered = new Set(tools.map((t) => `${t.endpoint.method} ${t.endpoint.platform}/${t.endpoint.resource}`));
+    for (const e of ENDPOINTS) {
+      const key = `${e.method} ${e.platform}/${e.resource}`;
+      expect(covered.has(key), key).toBe(!EXCLUDED_FROM_ENDPOINT_SURFACE.has(key));
+    }
     expect(byKey("POST", "prism/jobs")).toBeUndefined();
   });
 
   it("gives every tool a unique, verb-first name of at most 64 characters", () => {
     const names = tools.map((t) => t.name);
     expect(new Set(names).size).toBe(names.length);
-    for (const name of names) expect(name).toMatch(/^(get|search|run|create|update|delete)_[a-z0-9_]{1,57}$/);
+    for (const name of names) expect(name).toMatch(/^(get|search|run|create|update|delete|save)_[a-z0-9_]{1,57}$/);
     expect(names).not.toContain(ACCOUNT_BALANCE_TOOL);
+  });
+
+  it("titles every tool in at most 60 characters, never cut off with an ellipsis", () => {
+    for (const t of tools) {
+      expect(t.title.length, t.name).toBeLessThanOrEqual(60);
+      expect(t.title, t.name).not.toMatch(/…$/);
+      expect(t.title.length, t.name).toBeGreaterThan(8);
+    }
+    expect(byKey("GET", "prism/creators")?.title).toBe("Find or rank creators in a niche");
+    expect(byKey("GET", "tiktok/profile")?.title).toBe(ENDPOINTS.find((e) => e.platform === "tiktok" && e.resource === "profile")!.summary);
+  });
+
+  it("gives every long summary a written title, and no title to a tool that is gone", () => {
+    const names = new Set(tools.map((t) => t.name));
+    for (const name of Object.keys(TOOL_TITLES)) expect(names.has(name), name).toBe(true);
+    for (const t of tools) {
+      if ((t.endpoint.summary ?? "").replace(/\.$/, "").length > 60 && !SAVE_TOOLS.some((s) => s.name === t.name)) {
+        expect(TOOL_TITLES[t.name], t.name).toBeDefined();
+      }
+    }
+  });
+
+  it("states an open-ended cost as a floor and the cap to set, never a placeholder ceiling", () => {
+    for (const t of tools) expect(t.description, t.name).not.toMatch(/to \d{5,} credits/);
+    const discover = byKey("GET", "prism/discover")!;
+    expect(discover.description).toContain("Costs from 0 credits per call, depending on how much it returns.");
+    expect(discover.description).toContain("Set max_credits to cap it.");
+    expect(byKey("POST", "prism/profiles")!.description).toContain("Costs from 1 credit per call, depending on how much it returns.");
+    expect(byKey("POST", "prism/profiles")!.description).not.toContain("max_credits");
+  });
+
+  it("never marks a tool read-only when an argument it takes saves media or starts a background run", () => {
+    for (const t of tools.filter((x) => x.annotations.readOnlyHint)) {
+      const args = Object.keys(t.inputSchema.shape);
+      for (const writer of ["download_media", "async"]) expect(args, t.name).not.toContain(writer);
+      expect(t.description, t.name).not.toMatch(/background run|durable/i);
+    }
+    expect(byKey("GET", "prism/discover")!.description).toContain("run_prism_discover");
+    expect(byKey("GET", "prism/creators")!.description).toContain("run_prism_creators");
+    expect(tools.find((t) => t.name === "get_tiktok_post")!.description).toContain("save_tiktok_post_media");
+    for (const name of ["get_tiktok_post", "get_instagram_post", "get_prism_discover", "get_prism_creators", "save_tiktok_post_media", "save_instagram_post_media"]) {
+      expect(tools.find((t) => t.name === name)!.description, name).not.toContain("…");
+    }
+  });
+
+  it("keeps what a read leaves out on a tool that says it writes", () => {
+    expect(SAVE_TOOLS.map((s) => s.name).sort()).toEqual(["save_instagram_post_media", "save_tiktok_post_media"]);
+    for (const name of ["save_tiktok_post_media", "save_instagram_post_media"]) {
+      const t = tools.find((x) => x.name === name)!;
+      expect(t.annotations, name).toEqual({ readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true });
+      expect(t.scopes, name).toEqual(["socialcrawl:spend", "socialcrawl:manage"]);
+      expect(Object.keys(t.inputSchema.shape), name).not.toContain("download_media");
+      expect(t.description, name).toMatch(/credit/);
+    }
+    for (const id of ["prism/discover", "prism/creators"]) {
+      const run = byKey("POST", id)!;
+      expect(run.annotations.readOnlyHint, id).toBe(false);
+    }
   });
 
   it("names tools from the platform and resource", () => {
@@ -87,7 +152,7 @@ describe("endpointTools: one tool per endpoint", () => {
       for (const hint of ["readOnlyHint", "destructiveHint", "openWorldHint"] as const) {
         expect(typeof t.annotations[hint], `${t.name} ${hint}`).toBe("boolean");
       }
-      if (t.endpoint.method === "GET") {
+      if (t.endpoint.method === "GET" && !t.name.startsWith("save_")) {
         expect(t.annotations.readOnlyHint, t.name).toBe(true);
         expect(t.annotations.destructiveHint, t.name).toBe(false);
       }
@@ -212,6 +277,32 @@ describe("/chatgpt over HTTP", () => {
     const hit = hits.find((h) => h.path.startsWith("/v1/tiktok/profile"));
     expect(hit?.apiKey).toBe("sc_chatgpt_key");
     expect(hit?.path).toContain("handle=charlidamelio");
+    await client.close();
+  });
+
+  it("runs a read-only prism search in one call: async=false always goes out", async () => {
+    const client = await connectHttp("/chatgpt", { Authorization: "Bearer sc_chatgpt_key" });
+    for (const name of ["get_prism_discover", "get_prism_creators"]) {
+      await client.callTool({ name, arguments: { keywords: "cold brew", [CONFIRM_SPEND_ARG]: true } });
+    }
+    const prism = hits.filter((h) => /^\/v1\/prism\/(discover|creators)\?/.test(h.path));
+    expect(prism).toHaveLength(2);
+    for (const h of prism) expect(h.path).toContain("async=false");
+    await client.close();
+  });
+
+  it("refuses download_media on get_tiktok_post and saves media only through save_tiktok_post_media", async () => {
+    const client = await connectHttp("/chatgpt", { Authorization: "Bearer sc_chatgpt_key" });
+    const url = "https://www.tiktok.com/@a/video/7300000000000000000";
+    const refused = await client.callTool({ name: "get_tiktok_post", arguments: { url, download_media: true } });
+    expect(refused.isError).toBe(true);
+    expect(hits.some((h) => h.path.startsWith("/v1/tiktok/post"))).toBe(false);
+
+    await client.callTool({ name: "get_tiktok_post", arguments: { url } });
+    expect(hits.at(-1)?.path).not.toContain("download_media");
+
+    await client.callTool({ name: "save_tiktok_post_media", arguments: { url } });
+    expect(hits.at(-1)?.path).toMatch(/^\/v1\/tiktok\/post\?.*download_media=true/);
     await client.close();
   });
 

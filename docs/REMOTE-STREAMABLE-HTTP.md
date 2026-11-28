@@ -613,6 +613,15 @@ instead: one tool per bundled endpoint plus `get_account_balance`.
   `prism/profiles` and the like) are `get_`.
 - **Annotations** are explicit booleans. Reads (GET and the batch-read POSTs)
   are `readOnlyHint: true`. PATCH and DELETE are `destructiveHint: true`.
+  A read tool never takes an argument that writes, because OpenAI's scan
+  refuses `readOnlyHint` on such a tool (`READ_PINS`): `get_tiktok_post` and
+  `get_instagram_post` leave out `download_media`, which
+  `save_tiktok_post_media` and `save_instagram_post_media` send instead
+  (`readOnlyHint: false`, manage scope); `get_prism_discover` and
+  `get_prism_creators` leave out `async` and always send `async=false`, and
+  `run_prism_discover` / `run_prism_creators` carry a run on in the background.
+- **Titles** are at most 60 characters. A summary longer than that gets a
+  written title in `TOOL_TITLES`, and the suite fails until it has one.
 - **Scopes**: reads need `socialcrawl:spend`; anything that creates, changes or
   removes a stored resource also needs `socialcrawl:manage`; the balance needs
   `socialcrawl:read`. Each tool also carries `_meta.securitySchemes`.

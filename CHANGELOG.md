@@ -4,6 +4,18 @@ All notable changes to `socialcrawl-mcp` are documented here. The format
 loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **`save_tiktok_post_media` and `save_instagram_post_media` on `/chatgpt`.** They keep hosted copies of a post's media (`download_media=true`) and are marked as writes (`readOnlyHint: false`, not destructive, manage scope).
+
+### Fixed
+
+- **No `/chatgpt` tool marked read-only can write anything** (OpenAI tool scan, 28/11/2026). `get_tiktok_post` and `get_instagram_post` no longer take `download_media`; the save tools above do that. `get_prism_discover` and `get_prism_creators` no longer take `async` and always send `async=false`, so they never carry on in the background; their descriptions point to `run_prism_discover` and `run_prism_creators` for a run too big for one call.
+- **`/chatgpt` titles are at most 60 characters and never end in "…".** 82 long summaries have written titles in `TOOL_TITLES`, and a test fails when a new summary over 60 characters arrives without one.
+- **Open-ended metered costs read as a floor.** "Costs 0 to 10000000 credits per call" is now "Costs from 0 credits per call, depending on how much it returns. Set max_credits to cap it." (any ceiling of 10,000 or more).
+
 ## [2.4.0] - 2026-11-28
 
 Adds a second hosted address for the ChatGPT plugin directory. `/mcp`, the npm package and every existing tool are unchanged.

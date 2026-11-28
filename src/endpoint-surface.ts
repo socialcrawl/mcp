@@ -60,6 +60,155 @@ const METHOD_VERB: Record<string, string> = { GET: "get", POST: "run", PATCH: "u
 
 const MAX_DESCRIPTION = 500;
 const MAX_PARAM_DESCRIPTION = 140;
+const MAX_TITLE = 60;
+
+/**
+ * Read tools whose endpoint also takes an argument that writes: download_media
+ * keeps hosted copies of the media, and async lets a prism run carry on in the
+ * background after the call answers. OpenAI's scan refuses readOnlyHint on a
+ * tool that can do either (28/11/2026), so the read tool leaves the argument
+ * out, sends the value that keeps the call a read, and names the tool that
+ * does the rest. Nothing is lost: the save tools below and run_prism_* write.
+ */
+interface ReadPin {
+  drop: string[];
+  send?: Record<string, string | boolean>;
+  summary?: string;
+  useWhen?: string;
+  see: string;
+}
+const READ_PINS: Record<string, ReadPin> = {
+  "GET tiktok/post": {
+    drop: ["download_media"],
+    see: "To keep copies of the video or images that do not expire, use save_tiktok_post_media.",
+  },
+  "GET instagram/post": {
+    drop: ["download_media"],
+    see: "To keep copies of the video or images that do not expire, use save_instagram_post_media.",
+  },
+  "GET prism/discover": {
+    drop: ["async"],
+    send: { async: "false" },
+    summary: "Search many platforms for keywords or a description, keep a date window, judge every row and return the posts.",
+    see: "For a run too big for one call, use run_prism_discover, which carries on in the background.",
+  },
+  "GET prism/creators": {
+    drop: ["async"],
+    send: { async: "false" },
+    summary:
+      "Find creators (influencers) who post about a niche on TikTok, Instagram, YouTube, X and LinkedIn, or measure and rank creators you already have.",
+    useWhen: "Use it instead of searching each platform and working out engagement yourself.",
+    see: "For a run too big for one call, use run_prism_creators, which carries on in the background.",
+  },
+};
+
+/** The writes a pinned read leaves out, each its own tool that says it writes. */
+export const SAVE_TOOLS: ReadonlyArray<{ name: string; from: string; title: string; summary: string; useWhen: string; send: Record<string, boolean> }> = [
+  {
+    name: "save_tiktok_post_media",
+    from: "GET tiktok/post",
+    title: "Save a TikTok post's media",
+    summary: "Save copies of a TikTok post's video or images on SocialCrawl's hosting and get links that do not expire.",
+    useWhen:
+      "Use it to archive a post; get_tiktok_post reads the post without saving anything. Not every source allows a copy: when none can be kept, a warning says so and the post's own media links still come back.",
+    send: { download_media: true },
+  },
+  {
+    name: "save_instagram_post_media",
+    from: "GET instagram/post",
+    title: "Save an Instagram post's media",
+    summary: "Save copies of an Instagram post's video or images on SocialCrawl's hosting and get links that do not expire.",
+    useWhen:
+      "Use it to archive a post; get_instagram_post reads the post without saving anything. Not every source allows a copy: when none can be kept, a warning says so and the post's own media links still come back.",
+    send: { download_media: true },
+  },
+];
+
+/** Written titles for endpoints whose summary is longer than a title. */
+export const TOOL_TITLES: Record<string, string> = {
+  get_tiktok_hashtags_popular: "TikTok trending hashtags board",
+  get_tiktok_videos_popular: "TikTok top videos board",
+  get_tiktok_ads_top: "TikTok top ads board",
+  search_instagram_reels: "Search Instagram posts by keyword",
+  search_instagram_hashtag: "Get an Instagram hashtag feed",
+  get_instagram_profile_reels_full: "Instagram reels with full engagement",
+  get_instagram_profile_posts_full: "Instagram posts with full engagement",
+  get_youtube_channel_about: "Get a YouTube channel's contact email and country",
+  get_linkedin_profile_posts_archive: "A LinkedIn member's complete post history",
+  get_linkedin_profile_full: "LinkedIn company profile, posts and analytics",
+  get_facebook_profile_reels_full: "Facebook reels with full engagement",
+  get_reddit_profile_comments: "A Reddit account's comment history",
+  get_reddit_omni_search: "Reddit keyword sweep with top comments",
+  get_prism_lookup: "Look up any post or product URL",
+  get_prism_brand_mentions: "Brand mention volume and sentiment",
+  get_prism_demand_signals: "Consumer demand index",
+  get_prism_campaign: "Campaign lift tracker",
+  get_prism_ai_visibility: "AI share of voice by engine",
+  get_prism_crisis_postmortem: "Crisis post-mortem timeline",
+  get_prism_crisis_radar: "Crisis breach check",
+  get_prism_devtool_pulse: "Developer tool brand health",
+  get_prism_leads: "People switching from a competitor",
+  get_prism_comment_leads: "Buyer leads from post comments",
+  get_prism_earned_media: "A brand's earned-media coverage",
+  get_prism_truthsocial_pulse: "A Truth Social handle's pulse",
+  get_prism_launch_echo: "How a launch landed",
+  get_prism_audience_overlap: "Audience overlap between two TikTok creators",
+  get_prism_reputation: "A brand's reputation across sources",
+  get_prism_employer_brand: "A company's employer brand",
+  get_prism_audience_questions: "Questions a topic's audience asks",
+  get_prism_product_reviews: "Product reviews across marketplaces",
+  get_prism_apps_lookup: "One app across Google Play and the App Store",
+  get_prism_org_radar: "A GitHub organisation's footprint",
+  get_prism_creator_vet: "Vet a creator before partnering",
+  get_prism_adverse_screen: "Screen public profiles for adverse posts",
+  get_prism_find_accounts: "Find a person's or company's accounts",
+  get_prism_mentions: "Posts and comments that mention a handle or link",
+  get_prism_brief_check: "Check a creator post against a brief",
+  get_prism_trend_board: "What is rising in one country today",
+  get_prism_audience_language: "Language mix of a creator's commenters",
+  get_prism_korea_gap: "Global vs Korean conversation gap",
+  get_prism_share_of_voice: "Share of voice across brands",
+  get_prism_answers: "Compare answers from several AI engines",
+  get_prism_video_intel: "Everything about one video",
+  get_prism_voice: "One person's posts across X, Threads and more",
+  get_prism_app_reviews: "App reviews across both app stores",
+  get_prism_creator_card: "One handle's creator cards across platforms",
+  get_prism_handle_audit: "Score a handle across platforms",
+  get_prism_post_stats: "Engagement for up to 100 post URLs",
+  get_prism_comment_lookup: "Re-check up to 25 known comments",
+  get_prism_profiles: "Up to 50 profiles in one call",
+  get_prism_post_comments: "Comments for up to 25 post URLs",
+  get_prism_investigate: "A research walk across SocialCrawl endpoints",
+  get_prism_discover: "Search many platforms for posts on a topic",
+  run_prism_discover: "Start a background discover run",
+  get_prism_creators: "Find or rank creators in a niche",
+  run_prism_creators: "Start a background creator search",
+  run_search_everywhere: "Batch searches or a repeating watch",
+  get_search_forums: "Search Reddit, Hacker News and Naver forums",
+  get_search_creators: "Find creators on TikTok, Threads and Instagram",
+  get_search_multi: "One query across each platform's own search",
+  get_search_news: "Multi-country news search",
+  get_tiktok_profile_full: "TikTok profile, recent posts and analytics",
+  get_instagram_profile_full: "Instagram profile, recent posts and analytics",
+  get_youtube_profile_full: "YouTube profile, recent posts and analytics",
+  get_twitter_profile_full: "X (Twitter) profile, recent posts and analytics",
+  get_facebook_profile_full: "Facebook profile, recent posts and analytics",
+  get_youtube_transcripts: "Transcripts for up to 100 YouTube videos",
+  get_linkedin_profile_complete: "A LinkedIn member's complete profile",
+  get_linkedin_profile_with_posts: "A LinkedIn member's profile with recent posts",
+  get_linkedin_profile_about: "A LinkedIn member's account freshness signals",
+  get_prism_comments: "Every comment on a post, replies nested",
+  get_prism_profile_comments: "New comments on a profile's recent posts",
+  get_prism_format_lift: "Which hook works for a creator",
+  get_prism_earliness: "How early a term appeared on each platform",
+  get_prism_review_integrity: "Review integrity across sources",
+  create_prism_discover_inputs: "Store an author or exclude list for reuse",
+  get_naver_shopping_insight_keyword: "Naver Shopping click trend for keywords",
+  get_naver_brief: "One query across five Naver sources",
+  get_naver_place_rank: "Where a place ranks on Naver Map",
+  get_naver_place_search: "Search Naver Map places",
+  get_producthunt_leaderboard: "Product Hunt leaderboard for any period",
+};
 
 export interface EndpointToolAnnotations {
   readOnlyHint: boolean;
@@ -76,6 +225,8 @@ export interface EndpointTool {
   annotations: EndpointToolAnnotations;
   scopes: string[];
   inputSchema: z.ZodObject<Record<string, ZodTypeAny>>;
+  /** Arguments every call sends, which the caller cannot set. */
+  send?: Record<string, string | boolean>;
 }
 
 const idOf = (e: Endpoint) => `${e.platform}/${e.resource}`;
@@ -108,21 +259,36 @@ function clip(text: string, max: number): string {
   return flat.length <= max ? flat : `${flat.slice(0, max - 1).trimEnd()}…`;
 }
 
+/** Above this, a metered ceiling is a safety bound, not a price: say the floor and the cap instead. */
+const OPEN_ENDED_COST = 10_000;
+
 function costSentence(e: Endpoint): string {
   const p = e.pricing as { model?: string; minCost?: number; maxCost?: number; cost?: number };
   if (p.model === "metered" && typeof p.minCost === "number" && typeof p.maxCost === "number" && p.maxCost > p.minCost) {
+    if (p.maxCost >= OPEN_ENDED_COST) {
+      const cap = e.optionalParams.some((x) => x.name === "max_credits") ? " Set max_credits to cap it." : "";
+      return `Costs from ${p.minCost} credit${p.minCost === 1 ? "" : "s"} per call, depending on how much it returns.${cap}`;
+    }
     return `Costs ${p.minCost} to ${p.maxCost} credits per call.`;
   }
   const cost = typeof p.cost === "number" ? p.cost : e.creditCost;
   return `Costs ${cost} credit${cost === 1 ? "" : "s"} per call.`;
 }
 
-function describeTool(e: Endpoint): string {
-  const tail = ` ${costSentence(e)} Needs a SocialCrawl account.`;
-  const lead = e.summary?.trim() || e.description;
-  const useWhen = (e as { purpose?: { use_when?: string | null } }).purpose?.use_when?.trim();
+function describeTool(e: Endpoint, text: { summary?: string; useWhen?: string; see?: string } = {}): string {
+  const tail = `${text.see ? ` ${text.see}` : ""} ${costSentence(e)} Needs a SocialCrawl account.`;
+  const lead = text.summary ?? (e.summary?.trim() || e.description);
+  const useWhen = text.useWhen ?? (e as { purpose?: { use_when?: string | null } }).purpose?.use_when?.trim();
   const body = useWhen ? `${lead.replace(/\.?$/, ".")} ${useWhen}` : lead;
   return `${clip(body, MAX_DESCRIPTION - tail.length)}${tail}`;
+}
+
+/** A written title, else the summary when it fits, else the summary cut at a word. */
+function titleFor(name: string, e: Endpoint): string {
+  if (TOOL_TITLES[name]) return TOOL_TITLES[name];
+  const flat = (e.summary || `${e.platform}/${e.resource}`).replace(/\s+/g, " ").trim().replace(/\.$/, "");
+  if (flat.length <= MAX_TITLE) return flat;
+  return flat.slice(0, flat.lastIndexOf(" ", MAX_TITLE)).replace(/[\s,:;(]+$/, "");
 }
 
 function paramSchema(e: Endpoint, p: { name: string; description?: string; type?: string; enumValues?: string[]; minimum?: number; maximum?: number }): ZodTypeAny {
@@ -142,10 +308,10 @@ function paramSchema(e: Endpoint, p: { name: string; description?: string; type?
   return p.description ? schema.describe(clip(p.description, MAX_PARAM_DESCRIPTION)) : schema;
 }
 
-function inputSchemaFor(e: Endpoint): z.ZodObject<Record<string, ZodTypeAny>> {
+function inputSchemaFor(e: Endpoint, drop: readonly string[] = []): z.ZodObject<Record<string, ZodTypeAny>> {
   const shape: Record<string, ZodTypeAny> = {};
   for (const p of e.params) shape[p.name] = paramSchema(e, p);
-  for (const p of e.optionalParams) shape[p.name] = paramSchema(e, p).optional();
+  for (const p of e.optionalParams) if (!drop.includes(p.name)) shape[p.name] = paramSchema(e, p).optional();
   shape[CONFIRM_SPEND_ARG] = z
     .boolean()
     .optional()
@@ -155,16 +321,19 @@ function inputSchemaFor(e: Endpoint): z.ZodObject<Record<string, ZodTypeAny>> {
 
 let cached: EndpointTool[] | undefined;
 
-/** One tool per bundled endpoint, built once per process. */
+/** One tool per bundled endpoint, plus the save tools, built once per process. */
 export function endpointTools(): EndpointTool[] {
   if (cached) return cached;
-  cached = ENDPOINTS.filter((e) => !EXCLUDED_FROM_ENDPOINT_SURFACE.has(`${e.method} ${idOf(e)}`)).map((e) => {
+  const keyOf = (e: Endpoint) => `${e.method} ${idOf(e)}`;
+  const perEndpoint = ENDPOINTS.filter((e) => !EXCLUDED_FROM_ENDPOINT_SURFACE.has(keyOf(e))).map((e): EndpointTool => {
     const read = isRead(e);
     const destructive = e.method === "DELETE" || e.method === "PATCH";
+    const pin = READ_PINS[keyOf(e)];
+    const name = toolName(e);
     return {
-      name: toolName(e),
-      title: clip(e.summary || idOf(e), 80),
-      description: describeTool(e),
+      name,
+      title: titleFor(name, e),
+      description: describeTool(e, { summary: pin?.summary, useWhen: pin?.useWhen, see: pin?.see }),
       endpoint: e,
       annotations: {
         readOnlyHint: read,
@@ -173,9 +342,25 @@ export function endpointTools(): EndpointTool[] {
         openWorldHint: true,
       },
       scopes: read ? [SCOPES.spend] : [SCOPES.spend, SCOPES.manage],
-      inputSchema: inputSchemaFor(e),
+      inputSchema: inputSchemaFor(e, pin?.drop),
+      send: pin?.send,
     };
   });
+  const saves = SAVE_TOOLS.map((s): EndpointTool => {
+    const e = ENDPOINTS.find((x) => keyOf(x) === s.from);
+    if (!e) throw new Error(`save tool ${s.name}: no bundled endpoint ${s.from}`);
+    return {
+      name: s.name,
+      title: s.title,
+      description: describeTool(e, { summary: s.summary, useWhen: s.useWhen }),
+      endpoint: e,
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+      scopes: [SCOPES.spend, SCOPES.manage],
+      inputSchema: inputSchemaFor(e, Object.keys(s.send)),
+      send: s.send,
+    };
+  });
+  cached = [...perEndpoint, ...saves];
   return cached;
 }
 
@@ -260,7 +445,7 @@ export function createEndpointServer(ctx: ApiContext): McpServer {
       },
       async (args: Record<string, unknown>): Promise<CallToolResult> => {
         const { [CONFIRM_SPEND_ARG]: confirm, ...rest } = args;
-        const { params, body } = splitArgs(e, rest);
+        const { params, body } = splitArgs(e, { ...rest, ...tool.send });
         const out = await requestStructured(ctx, {
           platform: e.platform,
           resource: e.resource,
