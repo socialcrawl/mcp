@@ -17,6 +17,13 @@ export interface ApiContext {
    * `x-client-tag` header. Invalid values are never sent (client-tag.ts).
    */
   clientTag?: string;
+  /**
+   * Sent as `X-SocialCrawl-Client` on every API call: the surface this
+   * request came through (`mcp:<listing>` for a store listing address,
+   * `mcp:chatgpt` for /chatgpt). Set by the HTTP app only, from its own route,
+   * never from a caller's header.
+   */
+  clientSurface?: string;
 }
 
 /**

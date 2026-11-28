@@ -11,6 +11,7 @@ import type { ApiContext } from "./context.js";
 import { oauthConfigFromEnv, type OAuthResourceServerConfig } from "./oauth/config.js";
 import { mountProtectedResourceMetadata, oauthGate, RESOLVED_API_KEY } from "./oauth/resource-server.js";
 import { SCOPES_SUPPORTED } from "./oauth/scopes.js";
+import { CHATGPT_SURFACE, isListing, listingSurface } from "./listings.js";
 
 export interface AppConfig {
   /** SocialCrawl API origin the tools call, no trailing slash. */
@@ -102,6 +103,10 @@ export function buildApp(config: AppConfig): express.Express {
     if (oauth.endpointSurface) {
       mountProtectedResourceMetadata(app, { resource: oauth.endpointSurface.resource, issuer: oauth.issuer }, { root: false });
     }
+    // Each store listing names its own address as the resource (sheet A1).
+    for (const { resource } of oauth.listings?.values() ?? []) {
+      mountProtectedResourceMetadata(app, { resource, issuer: oauth.issuer }, { root: false });
+    }
   }
 
   // The xForwardedForHeader validation would 500 any request carrying an
@@ -159,8 +164,20 @@ export function buildApp(config: AppConfig): express.Express {
       ]
     : [];
 
+  // A known listing has its own gate (its own resource and audience); an
+  // unknown one is gated exactly like /mcp.
+  const listingGates = new Map(
+    [...(oauth?.listings ?? [])].map(([slug, l]) => [slug, oauthGate({ ...oauth!, resource: l.resource, verifier: l.verifier })]),
+  );
+  const listingGate: express.RequestHandler = (req, res, next) => {
+    const slug = String(req.params.listing);
+    const gate = (isListing(slug) ? listingGates.get(slug) : undefined) ?? mcpGate[0];
+    if (gate) gate(req, res, next);
+    else next();
+  };
+
   const serve =
-    (build: (ctx: ApiContext) => McpServer): express.RequestHandler =>
+    (build: (ctx: ApiContext) => McpServer, surfaceOf?: (req: express.Request) => string | undefined): express.RequestHandler =>
     async (req, res) => {
       // Stateless: fresh server + transport per request, key bound via closure.
       const resolvedKey = res.locals[RESOLVED_API_KEY] as string | undefined;
@@ -168,7 +185,14 @@ export function buildApp(config: AppConfig): express.Express {
       // drops one that breaks the API's rule. Never read from process env here.
       const tagHeader = req.headers["x-client-tag"];
       const clientTag = typeof tagHeader === "string" ? tagHeader : undefined;
-      const ctx = { apiKey: resolvedKey ?? extractApiKey(req.headers), baseUrl, ...(clientTag ? { clientTag } : {}) };
+      // The surface label comes from this app's own route, never from a header.
+      const clientSurface = surfaceOf?.(req);
+      const ctx = {
+        apiKey: resolvedKey ?? extractApiKey(req.headers),
+        baseUrl,
+        ...(clientTag ? { clientTag } : {}),
+        ...(clientSurface ? { clientSurface } : {}),
+      };
       const server = build(ctx);
       const transport = new StreamableHTTPServerTransport({
         sessionIdGenerator: undefined,
@@ -197,9 +221,17 @@ export function buildApp(config: AppConfig): express.Express {
     };
 
   app.post("/mcp", ...mcpGate, serve(createServer));
-  app.post("/chatgpt", ...chatgptGate, serve(createEndpointServer));
+  app.post("/chatgpt", ...chatgptGate, serve(createEndpointServer, () => CHATGPT_SURFACE));
+  app.post(
+    "/mcp/:listing",
+    listingGate,
+    serve(createServer, (req) => {
+      const slug = String(req.params.listing);
+      return isListing(slug) ? listingSurface(slug) : undefined;
+    }),
+  );
 
-  for (const path of MCP_PATHS) {
+  for (const path of [...MCP_PATHS, "/mcp/:listing"]) {
     app.get(path, (_req, res) => {
       res.status(405).set("Allow", "POST").send();
     });

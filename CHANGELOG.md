@@ -8,6 +8,7 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **One address per store listing** (`POST /mcp/<listing>`, 24 slugs in `src/listings.ts`: `claude-directory`, `cursor-marketplace`, `registry`, `connect-page`, `docs`, `site` and the rest). Each serves the same seven tools as `/mcp`, has its own OAuth resource with metadata at `/.well-known/oauth-protected-resource/mcp/<listing>` and its own 401 challenge, and forwards `X-SocialCrawl-Client: mcp:<listing>` on every API call, so the accounts each store brings can be counted. `/chatgpt` sends `mcp:chatgpt`. An unknown slug is served and gated exactly like `/mcp`, never refused. `/mcp` itself is unchanged and unlabelled.
 - **`save_tiktok_post_media` and `save_instagram_post_media` on `/chatgpt`.** They keep hosted copies of a post's media (`download_media=true`) and are marked as writes (`readOnlyHint: false`, not destructive, manage scope).
 
 ### Fixed

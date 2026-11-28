@@ -645,6 +645,25 @@ instead: one tool per bundled endpoint plus `get_account_balance`.
 
 ---
 
+## 10c. Store listing addresses (`/mcp/<listing>`, 28/11/2026)
+
+File 21 sheet A1. `POST /mcp/<listing>` serves `createServer`, the same seven
+tools as `/mcp`, for the 24 slugs in `src/listings.ts`. Each known listing:
+
+- has its own resource, `https://mcp.socialcrawl.dev/mcp/<listing>`, metadata at
+  `/.well-known/oauth-protected-resource/mcp/<listing>` and a 401 challenge that
+  names it, so a token's audience matches the address the client used. The
+  verifiers share one JWKS fetcher. The authorization server lists the same 24
+  audiences (`packages/auth/src/oauth/mcp-listings.ts`).
+- forwards `X-SocialCrawl-Client: mcp:<listing>` on every API call, set from the
+  route and never from a caller's header. The API records it as the call's
+  surface only beside this server's own user agent.
+
+An unknown slug is served and gated exactly like `/mcp`, unlabelled. `/chatgpt`
+sends `mcp:chatgpt`. `/mcp` sends nothing. Tests: `listing-routes.test.ts`.
+
+---
+
 ## 11. What's intentionally NOT here (deferred)
 
 - **Turning OAuth on in production.** The MCP side (resource server, lazy 401

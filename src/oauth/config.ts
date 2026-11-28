@@ -1,5 +1,7 @@
 import type { OAuthTokenVerifier } from "@modelcontextprotocol/sdk/server/auth/provider.js";
+import { createRemoteJWKSet } from "jose";
 import { createJwtVerifier, DEFAULT_ALGORITHMS } from "./jwt-verifier.js";
+import { listingResources, type McpListing } from "../listings.js";
 import { createLookupResolver, type ApiKeyResolver } from "./api-key-resolver.js";
 
 /** Everything the HTTP app needs to act as an OAuth 2.1 resource server. */
@@ -16,6 +18,12 @@ export interface OAuthResourceServerConfig {
    * /chatgpt takes only the key header.
    */
   endpointSurface?: { resource: URL; verifier: OAuthTokenVerifier };
+  /**
+   * Each store listing address (`/mcp/<listing>`, sheet A1): its own resource
+   * and audience, so a token's audience matches the address the client used.
+   * Optional: without it, a listing is gated exactly like /mcp.
+   */
+  listings?: Map<McpListing, { resource: URL; verifier: OAuthTokenVerifier }>;
 }
 
 type Env = Record<string, string | undefined>;
@@ -92,6 +100,8 @@ export function oauthConfigFromEnv(input: Env): OAuthResourceServerConfig | unde
       resource: chatgptResource,
       verifier: createJwtVerifier({ issuer: issuerId, audience: chatgptResource.href, jwks: jwksUrl, algorithms }),
     },
+    // One JWKS fetcher shared by every listing, so 24 addresses cost one cache.
+    listings: listingVerifiers(resource, issuerId, createRemoteJWKSet(jwksUrl), algorithms),
   };
 }
 
@@ -115,4 +125,18 @@ function requireUrl(env: Env, name: string): URL {
     throw new Error(`${name} must use https (http is allowed only for localhost)`);
   }
   return url;
+}
+
+function listingVerifiers(
+  resource: URL,
+  issuer: string,
+  jwks: ReturnType<typeof createRemoteJWKSet>,
+  algorithms: string[],
+): Map<McpListing, { resource: URL; verifier: OAuthTokenVerifier }> {
+  return new Map(
+    [...listingResources(resource)].map(([slug, url]) => [
+      slug,
+      { resource: url, verifier: createJwtVerifier({ issuer, audience: url.href, jwks, algorithms }) },
+    ]),
+  );
 }

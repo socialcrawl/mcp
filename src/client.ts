@@ -10,7 +10,11 @@ import type { SseEvent } from "./sse.js";
  */
 function clientHeaders(ctx: ApiContext): Record<string, string> {
   const tag = clientTagOf(ctx.clientTag);
-  return { "User-Agent": `${SERVER_NAME}/${SERVER_VERSION}`, ...(tag ? { "x-client-tag": tag } : {}) };
+  return {
+    "User-Agent": `${SERVER_NAME}/${SERVER_VERSION}`,
+    ...(tag ? { "x-client-tag": tag } : {}),
+    ...(ctx.clientSurface ? { "X-SocialCrawl-Client": ctx.clientSurface } : {}),
+  };
 }
 
 /** One streamed chunk landed: `progress` counts chunks so far (the total is unknown). */
