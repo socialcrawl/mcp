@@ -4,9 +4,13 @@ import { createHash } from "node:crypto";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { extractApiKey } from "./auth.js";
 import { createServer } from "./server.js";
+import { createEndpointServer, endpointToolScopes } from "./endpoint-surface.js";
 import { SERVER_NAME, SERVER_VERSION } from "./constants.js";
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { ApiContext } from "./context.js";
 import { oauthConfigFromEnv, type OAuthResourceServerConfig } from "./oauth/config.js";
 import { mountProtectedResourceMetadata, oauthGate, RESOLVED_API_KEY } from "./oauth/resource-server.js";
+import { SCOPES_SUPPORTED } from "./oauth/scopes.js";
 
 export interface AppConfig {
   /** SocialCrawl API origin the tools call, no trailing slash. */
@@ -35,6 +39,12 @@ export interface AppConfig {
    */
   oauth?: OAuthResourceServerConfig | null;
 }
+
+/**
+ * /mcp is the seven-tool server; /chatgpt is the endpoint surface (one tool per
+ * endpoint) for the ChatGPT plugin directory. Both share the limiters below.
+ */
+const MCP_PATHS = ["/mcp", "/chatgpt"];
 
 /** Token shown in the OpenAI platform's "Domain verification" panel for the SocialCrawl plugin. */
 const OPENAI_APPS_CHALLENGE_TOKEN = "Kt1HUZBedz6_KD-TQLluvPVN4hxxHkhW5toy8pq_hq0";
@@ -88,6 +98,10 @@ export function buildApp(config: AppConfig): express.Express {
 
   if (oauth) {
     mountProtectedResourceMetadata(app, oauth);
+    // /chatgpt has its own metadata; the root fallback keeps naming /mcp.
+    if (oauth.endpointSurface) {
+      mountProtectedResourceMetadata(app, { resource: oauth.endpointSurface.resource, issuer: oauth.issuer }, { root: false });
+    }
   }
 
   // The xForwardedForHeader validation would 500 any request carrying an
@@ -99,7 +113,7 @@ export function buildApp(config: AppConfig): express.Express {
   // real client hits it; stops garbage-key floods from bypassing limiting.
   const globalLimits = config.globalRateLimit ?? { windowMs: 60_000, limit: 600 };
   app.use(
-    "/mcp",
+    MCP_PATHS,
     rateLimit({
       windowMs: globalLimits.windowMs,
       limit: globalLimits.limit,
@@ -114,7 +128,7 @@ export function buildApp(config: AppConfig): express.Express {
   // invalid keys are caught by the global ceiling above).
   const limits = config.rateLimit ?? { windowMs: 60_000, limit: 60 };
   app.use(
-    "/mcp",
+    MCP_PATHS,
     rateLimit({
       windowMs: limits.windowMs,
       limit: limits.limit,
@@ -132,48 +146,67 @@ export function buildApp(config: AppConfig): express.Express {
   // With OAuth on, the gate answers 401/403 or resolves the token's API key
   // into res.locals; without it, the key comes straight from the headers.
   const mcpGate: express.RequestHandler[] = oauth ? [oauthGate(oauth)] : [];
+  // /chatgpt lists tools anonymously (the directory scans them) but runs none:
+  // every tool there needs an account, so any tools/call without one gets the
+  // 401 that starts sign-in.
+  const chatgptScopes = endpointToolScopes();
+  const chatgptGate: express.RequestHandler[] = oauth?.endpointSurface
+    ? [
+        oauthGate(
+          { ...oauth, resource: oauth.endpointSurface.resource, verifier: oauth.endpointSurface.verifier },
+          { anonymousTools: new Set(), scopesForTool: (name) => chatgptScopes[name] ?? SCOPES_SUPPORTED },
+        ),
+      ]
+    : [];
 
-  app.post("/mcp", ...mcpGate, async (req, res) => {
-    // Stateless: fresh server + transport per request, key bound via closure.
-    const resolvedKey = res.locals[RESOLVED_API_KEY] as string | undefined;
-    // The caller's own x-client-tag labels its charges (API-210); client.ts
-    // drops one that breaks the API's rule. Never read from process env here.
-    const tagHeader = req.headers["x-client-tag"];
-    const clientTag = typeof tagHeader === "string" ? tagHeader : undefined;
-    const ctx = { apiKey: resolvedKey ?? extractApiKey(req.headers), baseUrl, ...(clientTag ? { clientTag } : {}) };
-    const server = createServer(ctx);
-    const transport = new StreamableHTTPServerTransport({
-      sessionIdGenerator: undefined,
-      enableJsonResponse: true,
-      ...(config.allowedHosts
-        ? { enableDnsRebindingProtection: true, allowedHosts: config.allowedHosts }
-        : {}),
-    });
-    res.on("close", () => {
-      void transport.close();
-      void server.close();
-    });
-    try {
-      await server.connect(transport);
-      await transport.handleRequest(req, res, req.body);
-    } catch (error) {
-      console.error("MCP request error:", error);
-      if (!res.headersSent) {
-        res.status(500).json({
-          jsonrpc: "2.0",
-          error: { code: -32603, message: "Internal server error" },
-          id: null,
-        });
+  const serve =
+    (build: (ctx: ApiContext) => McpServer): express.RequestHandler =>
+    async (req, res) => {
+      // Stateless: fresh server + transport per request, key bound via closure.
+      const resolvedKey = res.locals[RESOLVED_API_KEY] as string | undefined;
+      // The caller's own x-client-tag labels its charges (API-210); client.ts
+      // drops one that breaks the API's rule. Never read from process env here.
+      const tagHeader = req.headers["x-client-tag"];
+      const clientTag = typeof tagHeader === "string" ? tagHeader : undefined;
+      const ctx = { apiKey: resolvedKey ?? extractApiKey(req.headers), baseUrl, ...(clientTag ? { clientTag } : {}) };
+      const server = build(ctx);
+      const transport = new StreamableHTTPServerTransport({
+        sessionIdGenerator: undefined,
+        enableJsonResponse: true,
+        ...(config.allowedHosts
+          ? { enableDnsRebindingProtection: true, allowedHosts: config.allowedHosts }
+          : {}),
+      });
+      res.on("close", () => {
+        void transport.close();
+        void server.close();
+      });
+      try {
+        await server.connect(transport);
+        await transport.handleRequest(req, res, req.body);
+      } catch (error) {
+        console.error("MCP request error:", error);
+        if (!res.headersSent) {
+          res.status(500).json({
+            jsonrpc: "2.0",
+            error: { code: -32603, message: "Internal server error" },
+            id: null,
+          });
+        }
       }
-    }
-  });
+    };
 
-  app.get("/mcp", (_req, res) => {
-    res.status(405).set("Allow", "POST").send();
-  });
-  app.delete("/mcp", (_req, res) => {
-    res.status(405).set("Allow", "POST").send();
-  });
+  app.post("/mcp", ...mcpGate, serve(createServer));
+  app.post("/chatgpt", ...chatgptGate, serve(createEndpointServer));
+
+  for (const path of MCP_PATHS) {
+    app.get(path, (_req, res) => {
+      res.status(405).set("Allow", "POST").send();
+    });
+    app.delete(path, (_req, res) => {
+      res.status(405).set("Allow", "POST").send();
+    });
+  }
 
   app.get("/healthz", (_req, res) => {
     res.json({ status: "ok", name: SERVER_NAME, version: SERVER_VERSION });

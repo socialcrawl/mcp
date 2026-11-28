@@ -508,6 +508,7 @@ closed), and a test fails if a registered tool is missing from
 | `SOCIALCRAWL_OAUTH_KEY_LOOKUP_SECRET` | yes, and it is the on switch | Shared secret sent to the lookup endpoint as `Authorization: Bearer <secret>`. OAuth is on when this is set and off when it is not. Print the value with `pnpm --filter @repo/social-api mcp:key-lookup-secret` in the `codebase/` monorepo |
 | `SOCIALCRAWL_OAUTH` | no | Ignored. `1` without the secret still stops the process at boot and names the secret |
 | `SOCIALCRAWL_OAUTH_RESOURCE` | no | Canonical URL of this endpoint. Default `https://mcp.socialcrawl.dev/mcp`. This is the token audience and the RFC 8707 `resource`. No fragment, no trailing slash |
+| `SOCIALCRAWL_OAUTH_CHATGPT_RESOURCE` | no | Canonical URL of the `/chatgpt` endpoint surface. Default `https://mcp.socialcrawl.dev/chatgpt`. Its own token audience, with metadata at `/.well-known/oauth-protected-resource/chatgpt`; the root metadata keeps naming `/mcp`. The authorization server must list it as a resource (`packages/auth/src/oauth/mcp-provider.ts`, `endpointSurfaceResource`) |
 | `SOCIALCRAWL_OAUTH_ISSUER` | no | Authorization server issuer, matched exactly against `iss`. Default `https://www.socialcrawl.dev` |
 | `SOCIALCRAWL_OAUTH_JWKS_URL` | no | The issuer's JWKS. jose caches it and refetches when it sees an unknown `kid`. Default `https://www.socialcrawl.dev/api/auth/jwks` |
 | `SOCIALCRAWL_OAUTH_KEY_LOOKUP_URL` | no | The backend lookup endpoint (contract below). Default `https://www.socialcrawl.dev/api/mcp/key-lookup` |
@@ -595,6 +596,43 @@ Code: `src/oauth/config.ts` (env), `src/oauth/jwt-verifier.ts`,
 `src/oauth/resource-server.ts` (metadata route and gate), wired in `src/app.ts`.
 Tests: `src/__tests__/oauth.test.ts` (units) and `oauth-http.test.ts` (end to end
 over real HTTP: a local JWKS host, lookup backend and upstream).
+
+---
+
+## 10b. The `/chatgpt` endpoint surface (2.4.0, 28/11/2026)
+
+The ChatGPT plugin directory refuses a discovery tool plus a generic executor
+(plugin guidelines 6.2b: "Expose each model-callable operation as a separate
+tool"). `/mcp` is exactly that design, and it stays as it is for every other
+client. `POST /chatgpt` serves `createEndpointServer` (`src/endpoint-surface.ts`)
+instead: one tool per bundled endpoint plus `get_account_balance`.
+
+- **Names** are verb first: `get_`, `search_` (a GET whose resource starts with
+  `search`), `run_` (a POST that starts work), `create_`, `update_`, `delete_`.
+  A `{path}` segment becomes `by_<name>`. Batch-read POSTs (`youtube/videos`,
+  `prism/profiles` and the like) are `get_`.
+- **Annotations** are explicit booleans. Reads (GET and the batch-read POSTs)
+  are `readOnlyHint: true`. PATCH and DELETE are `destructiveHint: true`.
+- **Scopes**: reads need `socialcrawl:spend`; anything that creates, changes or
+  removes a stored resource also needs `socialcrawl:manage`; the balance needs
+  `socialcrawl:read`. Each tool also carries `_meta.securitySchemes`.
+- **Spend confirmation**: the shared guard applies. Because `confirm` and
+  `max_credits` are real API params on some endpoints, the surface takes
+  `confirm_spend: true` instead, and the guard's wording is rewritten to say so.
+- **What results show**: the directory forbids selling credits or linking
+  straight to a checkout, and wants only the data a request needs. So
+  `forChatgpt` removes `checkout_url`, `top_up_url`, `setup_url`, `raise_cap_url`,
+  `request_id` and `trace_id`, turns every billing-page link into
+  `https://www.socialcrawl.dev/pricing`, and drops `request_id:` lines. It runs
+  on the finished result, after `toResult` adds its own fix line.
+- **Left out**: `POST prism/jobs`, which runs any endpoint by name.
+- **Size**: the tools/list is about 1.4 MB, built in about 15 to 30 ms per request.
+  A test holds it under 1.5 MB, because ChatGPT has refused a 2.4 MB list.
+- **Sign-in**: its own resource and audience (table above). The authorization
+  server links a client that holds `/mcp` to `/chatgpt` on its first request.
+
+`src/__tests__/chatgpt-surface.test.ts` and `oauth-chatgpt.test.ts` cover it;
+`fixtures/mcp-surface-golden.json` pins `/mcp` so this surface can never change it.
 
 ---
 

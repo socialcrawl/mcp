@@ -18,7 +18,11 @@ export const RESOLVED_API_KEY = "socialcrawlApiKey";
  * (`/.well-known/oauth-protected-resource/mcp`, the one the 401 challenge
  * names) and at the root URI that clients probe as a fallback.
  */
-export function mountProtectedResourceMetadata(app: express.Express, config: OAuthResourceServerConfig): void {
+export function mountProtectedResourceMetadata(
+  app: express.Express,
+  config: Pick<OAuthResourceServerConfig, "resource" | "issuer">,
+  options: { root?: boolean } = {},
+): void {
   const metadata: OAuthProtectedResourceMetadata = {
     resource: config.resource.href,
     authorization_servers: [config.issuer],
@@ -29,7 +33,7 @@ export function mountProtectedResourceMetadata(app: express.Express, config: OAu
   const handler = metadataHandler(metadata);
   const specificPath = new URL(getOAuthProtectedResourceMetadataUrl(config.resource)).pathname;
   app.use(specificPath, handler);
-  if (specificPath !== ROOT_METADATA_PATH) app.use(ROOT_METADATA_PATH, handler);
+  if (options.root !== false && specificPath !== ROOT_METADATA_PATH) app.use(ROOT_METADATA_PATH, handler);
 }
 
 /**
@@ -47,7 +51,19 @@ export function mountProtectedResourceMetadata(app: express.Express, config: OAu
  *
  * SECURITY: nothing here logs or echoes the token or the resolved key.
  */
-export function oauthGate(config: OAuthResourceServerConfig): express.RequestHandler {
+/**
+ * Which tools a surface serves anonymously and which scopes each tool needs.
+ * Omitted, the gate uses the /mcp tables (`ANONYMOUS_TOOLS`, `TOOL_SCOPES`).
+ */
+export interface GateSurface {
+  anonymousTools: ReadonlySet<string>;
+  scopesForTool: (name: string) => readonly string[];
+}
+
+export function oauthGate(
+  config: Pick<OAuthResourceServerConfig, "resource" | "verifier" | "resolveApiKey">,
+  surface?: GateSurface,
+): express.RequestHandler {
   const resourceMetadataUrl = getOAuthProtectedResourceMetadataUrl(config.resource);
   const bearer = requireBearerAuth({ verifier: config.verifier, resourceMetadataUrl });
 
@@ -61,7 +77,7 @@ export function oauthGate(config: OAuthResourceServerConfig): express.RequestHan
       // call that needs an account gets the 401. The challenge has to be an
       // HTTP 401 sent before the SDK runs; a tool result would be a 200, and
       // clients only start sign-in on the 401.
-      if (req.is("application/json") && req.body !== undefined && !needsSignIn(req.body)) {
+      if (req.is("application/json") && req.body !== undefined && !needsSignIn(req.body, surface?.anonymousTools)) {
         next();
         return;
       }
@@ -98,7 +114,7 @@ export function oauthGate(config: OAuthResourceServerConfig): express.RequestHan
 
   async function authorize(req: express.Request, res: express.Response, next: express.NextFunction): Promise<void> {
     const auth = req.auth!;
-    const missing = missingScopesForBody(req.body, auth.scopes);
+    const missing = missingScopesForBody(req.body, auth.scopes, surface?.scopesForTool);
     if (missing.length > 0) {
       // Step-up: ask for what the token already has plus what this call needs.
       const wanted = SCOPES_SUPPORTED.filter((s) => auth.scopes.includes(s) || missing.includes(s));

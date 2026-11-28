@@ -62,13 +62,13 @@ export const ANONYMOUS_TOOLS: ReadonlySet<string> = new Set([
  * body that is not a parsed JSON-RPC object, a nameless call or an unknown
  * tool all need sign-in.
  */
-export function needsSignIn(body: unknown): boolean {
+export function needsSignIn(body: unknown, anonymousTools: ReadonlySet<string> = ANONYMOUS_TOOLS): boolean {
   const messages = Array.isArray(body) ? body : [body];
   return messages.some((message) => {
     if (typeof message !== "object" || message === null || Array.isArray(message)) return true;
     if ((message as { method?: unknown }).method !== "tools/call") return false;
     const name = (message as { params?: { name?: unknown } }).params?.name;
-    return typeof name !== "string" || !ANONYMOUS_TOOLS.has(name);
+    return typeof name !== "string" || !anonymousTools.has(name);
   });
 }
 
@@ -83,7 +83,11 @@ export function requiredScopesForTool(name: string): readonly string[] {
  * just a valid token. A body that is not a JSON object/array needs every
  * scope. Returned in SCOPES_SUPPORTED order, deduplicated.
  */
-export function missingScopesForBody(body: unknown, granted: readonly string[]): string[] {
+export function missingScopesForBody(
+  body: unknown,
+  granted: readonly string[],
+  scopesForTool: (name: string) => readonly string[] = requiredScopesForTool,
+): string[] {
   const messages = Array.isArray(body) ? body : [body];
   const needed = new Set<string>();
   for (const message of messages) {
@@ -96,7 +100,7 @@ export function missingScopesForBody(body: unknown, granted: readonly string[]):
     }
     if ((message as { method?: unknown }).method !== "tools/call") continue;
     const name = (message as { params?: { name?: unknown } }).params?.name;
-    const scopes = typeof name === "string" ? requiredScopesForTool(name) : SCOPES_SUPPORTED;
+    const scopes = typeof name === "string" ? scopesForTool(name) : SCOPES_SUPPORTED;
     for (const scope of scopes) needed.add(scope);
   }
   return SCOPES_SUPPORTED.filter((scope) => needed.has(scope) && !granted.includes(scope));

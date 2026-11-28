@@ -10,6 +10,12 @@ export interface OAuthResourceServerConfig {
   issuer: string;
   verifier: OAuthTokenVerifier;
   resolveApiKey: ApiKeyResolver;
+  /**
+   * The /chatgpt endpoint surface: its own resource and audience, so a token
+   * minted for /mcp is refused there and the reverse. Optional: without it,
+   * /chatgpt takes only the key header.
+   */
+  endpointSurface?: { resource: URL; verifier: OAuthTokenVerifier };
 }
 
 type Env = Record<string, string | undefined>;
@@ -27,6 +33,7 @@ const ALLOWED_ALGORITHMS = new Set([
  */
 export const OAUTH_DEFAULTS = {
   SOCIALCRAWL_OAUTH_RESOURCE: "https://mcp.socialcrawl.dev/mcp",
+  SOCIALCRAWL_OAUTH_CHATGPT_RESOURCE: "https://mcp.socialcrawl.dev/chatgpt",
   SOCIALCRAWL_OAUTH_ISSUER: "https://www.socialcrawl.dev",
   SOCIALCRAWL_OAUTH_JWKS_URL: "https://www.socialcrawl.dev/api/auth/jwks",
   SOCIALCRAWL_OAUTH_KEY_LOOKUP_URL: "https://www.socialcrawl.dev/api/mcp/key-lookup",
@@ -55,6 +62,10 @@ export function oauthConfigFromEnv(input: Env): OAuthResourceServerConfig | unde
   if (resource.hash !== "" || env.SOCIALCRAWL_OAUTH_RESOURCE!.includes("#")) {
     throw new Error("SOCIALCRAWL_OAUTH_RESOURCE must not contain a fragment");
   }
+  const chatgptResource = requireUrl(env, "SOCIALCRAWL_OAUTH_CHATGPT_RESOURCE");
+  if (chatgptResource.hash !== "" || env.SOCIALCRAWL_OAUTH_CHATGPT_RESOURCE!.includes("#")) {
+    throw new Error("SOCIALCRAWL_OAUTH_CHATGPT_RESOURCE must not contain a fragment");
+  }
   const issuer = requireUrl(env, "SOCIALCRAWL_OAUTH_ISSUER");
   const jwksUrl = requireUrl(env, "SOCIALCRAWL_OAUTH_JWKS_URL");
   const lookupUrl = requireUrl(env, "SOCIALCRAWL_OAUTH_KEY_LOOKUP_URL");
@@ -77,6 +88,10 @@ export function oauthConfigFromEnv(input: Env): OAuthResourceServerConfig | unde
     issuer: issuerId,
     verifier: createJwtVerifier({ issuer: issuerId, audience: resource.href, jwks: jwksUrl, algorithms }),
     resolveApiKey: createLookupResolver({ url: lookupUrl.href, secret: lookupSecret }),
+    endpointSurface: {
+      resource: chatgptResource,
+      verifier: createJwtVerifier({ issuer: issuerId, audience: chatgptResource.href, jwks: jwksUrl, algorithms }),
+    },
   };
 }
 

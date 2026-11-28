@@ -4,14 +4,20 @@ All notable changes to `socialcrawl-mcp` are documented here. The format
 loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.4.0] - 2026-11-28
+
+Adds a second hosted address for the ChatGPT plugin directory. `/mcp`, the npm package and every existing tool are unchanged.
 
 ### Added
 
+- **`https://mcp.socialcrawl.dev/chatgpt`, one tool per endpoint.** The ChatGPT plugin directory requires every operation the model can call to be its own tool (plugin guidelines 6.2b), so the discovery tool plus generic executor that `/mcp` offers is refused there. This address turns each bundled endpoint into its own tool (`get_tiktok_profile`, `search_reddit_comments`, `create_web_monitors` and so on, 801 in all) plus `get_account_balance`. Each tool has typed arguments, a description that states its credit cost, and explicit `readOnlyHint`, `destructiveHint` and `openWorldHint`. Calls run through the same request path as `socialcrawl_request`, so validation, quotes, the confirmation threshold and billing are identical. A call quoted above the threshold returns unbilled and asks for `confirm_spend: true`. Following the directory's rules on selling credits and on minimal data, results on this address carry no checkout, top-up or set-up links and no request or trace ids, and an out-of-credits answer points to `https://www.socialcrawl.dev/pricing`. `POST prism/jobs` is left out, because it runs any endpoint by name.
+- **Its own OAuth resource.** `/.well-known/oauth-protected-resource/chatgpt` names `https://mcp.socialcrawl.dev/chatgpt` as the resource, and tokens are checked against that audience, so a token minted for `/mcp` is refused on `/chatgpt` and the reverse. Tools are listed anonymously; any tool call without an account gets the 401 that starts sign-in. New env var `SOCIALCRAWL_OAUTH_CHATGPT_RESOURCE` (default `https://mcp.socialcrawl.dev/chatgpt`).
+- `src/__tests__/fixtures/mcp-surface-golden.json` pins every `/mcp` tool name, argument, required field and annotation as of 28/11/2026, so a breaking change to `/mcp` fails the suite.
 - `GET /.well-known/openai-apps-challenge` serves the OpenAI Apps domain-verification token as plain text, for the ChatGPT plugin listing.
 
 ### Changed
 
+- The shared limiters and the 405 answers for GET and DELETE cover `/chatgpt` as well as `/mcp`.
 - OAuth sign-in is live on the hosted server since 27/11/2026. The README, `docs/GETTING-STARTED.md`, `docs/REMOTE-STREAMABLE-HTTP.md` and the registry entry's header description now say a client can sign in instead of sending a key.
 
 ## [2.3.0] - 2026-11-23

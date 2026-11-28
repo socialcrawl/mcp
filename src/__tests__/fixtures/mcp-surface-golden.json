@@ -1,0 +1,145 @@
+[
+  {
+    "name": "socialcrawl_account",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "arguments": [
+      "api_key_id",
+      "cursor",
+      "from",
+      "group_by",
+      "kind",
+      "limit",
+      "request_id",
+      "tag",
+      "to",
+      "unread",
+      "view"
+    ],
+    "required": []
+  },
+  {
+    "name": "socialcrawl_collect",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "arguments": [
+      "confirm",
+      "fields",
+      "format",
+      "id",
+      "items",
+      "limit",
+      "max_credits",
+      "offset",
+      "params",
+      "result_id"
+    ],
+    "required": []
+  },
+  {
+    "name": "socialcrawl_endpoint",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "arguments": [
+      "id",
+      "method",
+      "page"
+    ],
+    "required": [
+      "id"
+    ]
+  },
+  {
+    "name": "socialcrawl_estimate",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "arguments": [
+      "body",
+      "calls",
+      "id",
+      "items",
+      "method",
+      "params",
+      "plan"
+    ],
+    "required": []
+  },
+  {
+    "name": "socialcrawl_find",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "arguments": [
+      "limit",
+      "platform",
+      "task"
+    ],
+    "required": []
+  },
+  {
+    "name": "socialcrawl_manage",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "arguments": [
+      "action",
+      "area",
+      "dry_run",
+      "id",
+      "idempotencyKey",
+      "input"
+    ],
+    "required": [
+      "action",
+      "area"
+    ]
+  },
+  {
+    "name": "socialcrawl_request",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "arguments": [
+      "body",
+      "confirm",
+      "fields",
+      "format",
+      "idempotencyKey",
+      "max_credits",
+      "max_items",
+      "method",
+      "params",
+      "platform",
+      "resource"
+    ],
+    "required": [
+      "platform",
+      "resource"
+    ]
+  }
+]

@@ -54,6 +54,8 @@ claude mcp add --scope user --transport http socialcrawl https://mcp.socialcrawl
 
 The discovery tools (`socialcrawl_find`, `socialcrawl_endpoint`, `socialcrawl_estimate`) work without a key or a sign-in, so you can explore before signing up. The key header and sign-in both work on the hosted server. How the sign-in works (an OAuth 2.1 resource server, on since 27/11/2026) is in `docs/REMOTE-STREAMABLE-HTTP.md` section 10a.
 
+**ChatGPT plugin directory.** `https://mcp.socialcrawl.dev/chatgpt` serves the same API as one tool per endpoint (`get_tiktok_profile`, `search_reddit_comments` and so on) with sign-in, because the ChatGPT directory accepts only one tool per operation. Everywhere else, use `/mcp` above: its seven tools find, price and call any endpoint.
+
 Prefer running it locally? Every stdio option below works exactly as before.
 
 To label this server's spend, set `SOCIALCRAWL_CLIENT_TAG` (stdio) or send an `x-client-tag` header (remote): 1-64 letters, digits, `.`, `_`, `:` or `-`. It is stored on every charge, so `socialcrawl_account` `view: "usage"` with `group_by: "tag"` shows spend per tag.
