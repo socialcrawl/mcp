@@ -45,20 +45,20 @@ export const PLATFORMS: Platform[] = [
   {
     slug: "twitter",
     name: "Twitter/X",
-    endpointCount: 18,
+    endpointCount: 20,
     social: true,
     category: "major",
     description:
-      "Profiles and X's About-this-account details (profile/about: country the account is based in, sign-up source, username changes, verification breakdown), tweets and their replies, tweet search, hashtag search and account-mention search, user search, a user's media tweets, followers, following, retweeters, communities, community tweets, video transcripts, and AI-powered natural-language X search via Grok with citations.",
+      "Profiles and X's About-this-account details (profile/about: country the account is based in, sign-up source, username changes, verification breakdown), tweets and their replies (an X Article post carries its full body), the full text of an X Article (article), the posts that quote a post (tweet/quotes), tweet search, hashtag search and account-mention search, user search, a user's media tweets, followers, following, retweeters, communities, community tweets, video transcripts, and AI-powered natural-language X search via Grok with citations.",
   },
   {
     slug: "linkedin",
     name: "LinkedIn",
-    endpointCount: 77,
+    endpointCount: 78,
     social: true,
     category: "major",
     description:
-      "Personal profiles (single sub-resources, or one-call bundles: profile/all, profile/complete, profile/with-posts) and company pages (incl. lookup by website domain, also-viewed pages, employee counts by location), posts and post-with-comments, reposts, reactions, group and company posts, post comments and replies, Pulse articles with their comments and reactions, people search (keyword or a search-results URL), company and hashtag search, similar members, structured profile sub-resources (experiences, educations, skills, position skills, top position, honors, certifications, publications, volunteers, recommendations, followed companies/groups/schools/newsletters/Top Voices, images, videos, last activity), jobs (job search, company jobs, jobs a member posted, a job's hiring team, job details), the endorsers of a member's skill, the profile sections languages, projects, patents, organizations, courses, test scores and featured items, up to 25 company pages in one call (company/bulk), company insights and job counts, groups, location/school/industry search, the complete post-history archive walk (profile/posts/archive — metered per post), post transcripts, and the LinkedIn Ad Library (ad details incl. payer and video renditions, ad search). Post lists carry exact publish times, and post search filters by `mentions_company` / `mentions_member`.",
+      "Personal profiles (single sub-resources, or one-call bundles: profile/all, profile/complete, profile/with-posts) and company pages (incl. lookup by website domain, also-viewed pages, employee counts by location), posts and post-with-comments, reposts, the members who reshared a post (post/reposters), reactions, group and company posts, post comments and replies, Pulse articles with their comments and reactions, people search (keyword or a search-results URL), company and hashtag search, similar members, structured profile sub-resources (experiences, educations, skills, position skills, top position, honors, certifications, publications, volunteers, recommendations, followed companies/groups/schools/newsletters/Top Voices, images, videos, last activity), jobs (job search, company jobs, jobs a member posted, a job's hiring team, job details), the endorsers of a member's skill, the profile sections languages, projects, patents, organizations, courses, test scores and featured items, up to 25 company pages in one call (company/bulk), company insights and job counts, groups, location/school/industry search, the complete post-history archive walk (profile/posts/archive — metered per post), post transcripts, and the LinkedIn Ad Library (ad details incl. payer and video renditions, ad search). Post lists carry exact publish times, and post search filters by `mentions_company` / `mentions_member`.",
   },
   {
     slug: "facebook",
@@ -466,7 +466,7 @@ export const PLATFORMS: Platform[] = [
     social: false,
     category: "utility",
     description:
-      "Story search, the front-page feeds (top, new, best, Ask HN, Show HN, job; up to 100 a page), story details and comment trees by id or URL, and user profiles. Backed by the public Algolia HN API.",
+      "Story search, the front-page feeds (top, new, best, Ask HN, Show HN, job; up to 100 a page), story details and comment trees by id or URL, and user profiles.",
   },
   {
     slug: "quora",
@@ -489,11 +489,11 @@ export const PLATFORMS: Platform[] = [
   {
     slug: "github",
     name: "GitHub",
-    endpointCount: 13,
+    endpointCount: 14,
     social: false,
     category: "utility",
     description:
-      "Users, repositories (stars, forks, open issues, language, last push), user repos, repository search with GitHub qualifiers (`topic:`, `language:`, `stars:>N`), READMEs, releases, issues and pull requests (state, close reason, merged, labels, full body), issue/PR comments, issue/PR search, and composite repo top-issues/dossier + user profile-velocity reports. Backed by the official GitHub REST API.",
+      "Users, repositories (stars, forks, open issues, language, last push), user repos, repository search with GitHub qualifiers (`topic:`, `language:`, `stars:>N`), READMEs, releases, issues and pull requests (state, close reason, merged, labels, full body), issue/PR comments, issue/PR search, a repository's star history by week (repo/star-history), and composite repo top-issues/dossier + user profile-velocity reports. Backed by the official GitHub REST API.",
   },
   {
     slug: "tavily",

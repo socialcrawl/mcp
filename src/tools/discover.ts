@@ -484,6 +484,8 @@ function guideBody(e: Endpoint): string[] {
     if (e.execution === "async") lines.push("Async — submits a job (202); poll for the result.");
     if (e.streaming === "accept-header") {
       lines.push("Send `Accept: text/event-stream` for SSE, or `application/json` for one envelope.");
+    } else if (e.streaming === "sse-default") {
+      lines.push("SSE by default; `stream=false` or `Accept: application/json` returns one JSON envelope, cached and replayable with Idempotency-Key. This server asks for JSON unless you send `stream=true`.");
     } else if (e.streaming === "always") {
       lines.push("Always SSE — there is no sync variant.");
     } else if (e.streaming) {

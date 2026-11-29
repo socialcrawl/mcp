@@ -266,9 +266,17 @@ export interface Endpoint {
   execution?: "sync" | "sse" | "async";
   /**
    * When this endpoint streams instead of returning a JSON envelope:
-   * `accept-header`, `always`, or `"<param>=<value>"` for a query trigger.
+   * `accept-header`, `always`, `sse-default` (streams unless the request asks
+   * for JSON with `stream=false` or `Accept: application/json`), or
+   * `"<param>=<value>"` for a query trigger.
    */
   streaming?: string;
+  /**
+   * The endpoint's own route budget in milliseconds, when it runs on a
+   * dedicated function longer than the shared 60 s one (registry
+   * `routeBudgetMs`). The client waits past it (`timeouts.ts`).
+   */
+  route_budget_ms?: number | null;
   /**
    * Client timeout the API recommends, in seconds (registry dump v4). Null or
    * absent until measured latency exists; the MCP then falls back to `budget_ms`

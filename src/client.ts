@@ -35,6 +35,11 @@ interface LongCallOptions {
   timeoutMs?: number;
   /** Send `Accept: text/event-stream`. A stream is assembled whether or not this is set. */
   stream?: boolean;
+  /**
+   * Send `Accept: application/json`: an `sse-default` endpoint streams unless
+   * the request asks for one JSON envelope. Ignored when `stream` is set.
+   */
+  json?: boolean;
   /** Called once per streamed chunk. */
   onProgress?: (tick: ProgressTick) => void;
   /** Filled in with response facts (Retry-After). */
@@ -151,6 +156,7 @@ export async function makeRequest(ctx: ApiContext, options: RequestOptions): Pro
 
   const headers: Record<string, string> = { ...clientHeaders(ctx), "x-api-key": ctx.apiKey };
   if (options.stream) headers.Accept = "text/event-stream";
+  else if (options.json) headers.Accept = "application/json";
   if (options.idempotencyKey) {
     headers["Idempotency-Key"] = options.idempotencyKey;
   }
@@ -242,6 +248,7 @@ export async function apiRequest(ctx: ApiContext, options: ApiRequestOptions): P
   const headers: Record<string, string> = clientHeaders(ctx);
   if (ctx.apiKey) headers["x-api-key"] = ctx.apiKey;
   if (options.stream) headers.Accept = "text/event-stream";
+  else if (options.json) headers.Accept = "application/json";
   if (options.idempotencyKey) {
     headers["Idempotency-Key"] = options.idempotencyKey;
   }

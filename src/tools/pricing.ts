@@ -34,7 +34,7 @@ import {
   LEVERS,
 } from "../judgments.js";
 import type { Endpoint } from "../types.js";
-import { bandExplained, unaskedJoinCredits } from "../cost-guard.js";
+import { bandExplained, pagesLever, unaskedJoinCredits } from "../cost-guard.js";
 import { errorFromText, isErrorText } from "../result.js";
 import type { ToolOutput } from "../result.js";
 
@@ -389,6 +389,15 @@ function callQuote(endpoint: Endpoint, params: PricingParams): string[] {
   } else {
     pageHold = endpoint.pricing.cost;
     rows.push(`| the page itself | ${pageHold}cr |`);
+  }
+  // API-280/281: further pages asked with `pages`, each at the posts page price.
+  const lever = exact ? pagesLever(endpoint) : undefined;
+  const pagesAsked = Number(q.pages);
+  if (lever && Number.isFinite(pagesAsked) && pagesAsked > 1) {
+    const further = Math.min(Math.floor(pagesAsked), lever.max) - 1;
+    pageHold += further * lever.step;
+    rows.push(`| \`pages=${further + 1}\` (${further} further page${further === 1 ? "" : "s"} × ${lever.step}cr, refunded if not read) | ${further * lever.step}cr |`);
+    if (pagesAsked > lever.max) notes.push(`\`pages\` reads at most ${lever.max} pages; the quote stops there.`);
   }
   if (hydration && hydration.unknownTokens.length > 0) {
     notes.push(`\`${hydration.unknownTokens.join(", ")}\` is not an \`include\` token here — a free 400.`);

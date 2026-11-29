@@ -6,11 +6,11 @@ A step-by-step guide to using the SocialCrawl MCP server with your AI agent.
 
 ## What You Get
 
-Once installed, your AI agent gains 7 tools that let it interact with 95 platforms and 802 endpoints — social media, commerce, marketplaces & product reviews, retail (Amazon, Walmart, Target, Home Depot, eBay, Klarna, AliExpress, Etsy, Sephora, H&M, Kohl's, Wayfair, Gumtree, Google Shopping), app stores, places, travel & local (Tripadvisor, Yelp, Google Business), business & software reputation (Trustpilot, G2), jobs & salaries, markets & finance, US congressional trading disclosures, on-page SEO audits, web research, full web scraping & browser automation, prediction markets, Google News/Trends, Korean search, cross-platform Prism composites, and a universal meta-search:
+Once installed, your AI agent gains 7 tools that let it interact with 95 platforms and 806 endpoints — social media, commerce, marketplaces & product reviews, retail (Amazon, Walmart, Target, Home Depot, eBay, Klarna, AliExpress, Etsy, Sephora, H&M, Kohl's, Wayfair, Gumtree, Google Shopping), app stores, places, travel & local (Tripadvisor, Yelp, Google Business), business & software reputation (Trustpilot, G2), jobs & salaries, markets & finance, US congressional trading disclosures, on-page SEO audits, web research, full web scraping & browser automation, prediction markets, Google News/Trends, Korean search, cross-platform Prism composites, and a universal meta-search:
 
 - **Find** the right endpoint for a task in plain words (`socialcrawl_find`), and read what it needs and what it returns before calling (`socialcrawl_endpoint`)
 - **Fetch** profiles, posts, comments, search results, trending content, products, reviews, apps, places, analytics, and Prism composites
-- **Price** any call or plan before making it (`socialcrawl_estimate`) — the tier ladder, flat overrides, and the real min-max band for the 176 metered endpoints, with the rule that decides where inside the band you land
+- **Price** any call or plan before making it (`socialcrawl_estimate`) — the tier ladder, flat overrides, and the real min-max band for the 194 metered endpoints, with the rule that decides where inside the band you land
 - **Read** detailed API documentation on demand — authentication, credits, pricing, errors, idempotency, pagination, caching, response schema, and rate limits
 - **Collect** many pages in one call with a credit budget — `socialcrawl_collect` walks a paged endpoint until you have N unique rows and hands back a link to the full file
 - **Check** your credit balance, or read the itemised ledger to see exactly what any past request charged and refunded
@@ -327,7 +327,7 @@ The arguments are checked against each area's rules before anything is sent, so 
 
 Every API request costs credits, billed one of three ways.
 
-**Ladder** — the tier rate, charged per request. This covers 532 of the 802 endpoints.
+**Ladder** — the tier rate, charged per request. This covers 535 of the 806 endpoints.
 
 | Tier | Cost | What it covers |
 |------|------|----------------|
@@ -335,9 +335,9 @@ Every API request costs credits, billed one of three ways.
 | Advanced | 5 credits | Trending feeds, audience demographics, ad libraries, retail & app-store data |
 | Premium | 10 credits | AI transcripts, LinkedIn people/job search, app-listings databases |
 
-**Flat** — a per-endpoint override (83 endpoints, 29 of them free). `GET /v1/search/everywhere` is a flat 20cr; every `utility/*` endpoint except `ai-detection` (1cr) and all job/monitor/session management are 0cr.
+**Flat** — a per-endpoint override (77 endpoints, 29 of them free). `GET /v1/search/everywhere` is a flat 20cr; every `utility/*` endpoint except `ai-detection` (1cr) and all job/monitor/session management are 0cr.
 
-**Metered** — the charge depends on the request (176 endpoints). An upfront ceiling is deducted and automatically refunded down to the work actually done, so the endpoint's base cost is *not* what you pay: `/v1/search/news` shows a 1cr base but really charges 2-62cr — 1 credit per Google country leg that returns articles, plus per-article billing if you add the bing engine. Ask `socialcrawl_estimate` for the real band and the rule before you run one.
+**Metered** — the charge depends on the request (194 endpoints). An upfront ceiling is deducted and automatically refunded down to the work actually done, so the endpoint's base cost is *not* what you pay: `/v1/search/news` shows a 1cr base but really charges 2-62cr — 1 credit per Google country leg that returns articles, plus per-article billing if you add the bing engine. Ask `socialcrawl_estimate` for the real band and the rule before you run one.
 
 What is **never** charged:
 

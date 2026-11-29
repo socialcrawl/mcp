@@ -76,7 +76,7 @@ export function priceDrivingParams(e: Endpoint): string[] {
   if (j?.relevance && declared.has(j.relevance.meteredTopicParam)) {
     fromLanes.add(j.relevance.meteredTopicParam);
   }
-  for (const lever of ["max_pages", "seen", "scan_pages"]) {
+  for (const lever of ["max_pages", "seen", "scan_pages", "pages"]) {
     if (declared.has(lever)) fromLanes.add(lever);
   }
   const rule = e.pricing.description;

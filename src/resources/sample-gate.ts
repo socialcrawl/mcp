@@ -203,13 +203,20 @@ const isIdentityKey = (leaf: string): boolean => IDENTITY_KEY.test(tokens(leaf).
 
 /** Placeholder forms: the corpus pseudonym, an identity placeholder word, the exact placeholder URLs, placeholder text. */
 const USER_PSEUDONYM = /^user_[0-9a-f]{6}$/;
+/**
+ * The corpus redactor's numeric pseudonym (`DIGIT_PSEUDONYM_RE` in the
+ * codebase's docs/examples/redact.ts): a person's numeric id replaced by
+ * 990000 plus 8 digits, type-preserving on purpose. Only that band is a
+ * placeholder; any other digit string under a person is still a real id.
+ */
+const DIGIT_PSEUDONYM = /^990000\d{8}$/;
 const IDENT_WORDS = /^(redacted|sample|example|placeholder)([ _-](user|name|author|handle|account|profile|\d+))?$/i;
 const TEXT_PLACEHOLDER_RE = /^(Sample comment text \(redacted\)\.\s?)+$/;
 const URL_PLACEHOLDER_RE = /^https:\/\/example\.com\/(?:redacted|avatars\/user_[0-9a-f]{6}\.png|user_[0-9a-f]{6})$/;
 /** The documented placeholder handle of the handle-audit example, exactly. */
 const CREATOR_PLACEHOLDER = /^creator(?:-\d+)?$/;
 let gateKey = "";
-const isIdentPlaceholder = (s: string): boolean => USER_PSEUDONYM.test(s) || IDENT_WORDS.test(s) || (gateKey === "prism/handle-audit" && CREATOR_PLACEHOLDER.test(s));
+const isIdentPlaceholder = (s: string): boolean => USER_PSEUDONYM.test(s) || DIGIT_PSEUDONYM.test(s) || IDENT_WORDS.test(s) || (gateKey === "prism/handle-audit" && CREATOR_PLACEHOLDER.test(s));
 const isPlaceholder = (s: string): boolean =>
   isIdentPlaceholder(s) || s === PLACEHOLDER_EMAIL || s === PLACEHOLDER_PHONE || s === PLACEHOLDER_IPV4 || s === PLACEHOLDER_IPV6 || TEXT_PLACEHOLDER_RE.test(s) || URL_PLACEHOLDER_RE.test(s);
 

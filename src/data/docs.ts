@@ -183,6 +183,8 @@ function buildEndpointBlock(e: Endpoint): string {
         ? "Streaming: send `Accept: text/event-stream` for SSE."
         : e.streaming === "always"
           ? "Streaming: always SSE."
+          : e.streaming === "sse-default"
+            ? "Streaming: SSE by default; `stream=false` or `Accept: application/json` returns one JSON envelope (cached, honours Idempotency-Key). This server asks for JSON unless you send `stream=true`."
           : `Streaming: streams when \`${e.streaming}\`.`,
     );
   }
@@ -420,6 +422,8 @@ function buildJudgmentsDoc(): string {
     "# SocialCrawl API — Judgments (labels and relevance)",
     "",
     `${lanes.length} list endpoints judge their rows for you. **On by default and free:** every page carries the free label presets under \`computed.labels\`, and every judged search carries \`computed.relevance\` against your query — at no extra credit, without changing any existing field, and without dropping or reordering a row. \`data.labels\` and \`data.relevance\` report each judgment's status (\`complete\`, \`partial\`, \`skipped\`) and \`pending\`: rows still being judged when the page was sent carry \`null\` and are filled on your next call or cached read.`,
+    "",
+    "When judging could not run (the per-minute judging budget is spent, or the judge's circuit breaker is open), `data.labels` and `data.relevance` carry `retry_after_seconds`: the seconds left in the UTC minute for a spent budget, 30 for the breaker, null otherwise. The `labels_unjudged` and `relevance_unjudged` warning lines say when to retry, and unjudged rows are never billed.",
     "",
     "## What costs credits",
     "",

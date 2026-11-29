@@ -50,15 +50,43 @@ export interface GuardStop {
 const present = (v: unknown): boolean => v !== undefined && v !== null && v !== "";
 
 /**
- * Whether a metered band is fully explained by the page, its `include=` joins
- * and its metered judgments — then local arithmetic is exact. Any other meter
- * (per-row `limit`, page walks the rule describes) is not.
+ * The `pages` lever (API-280, API-281): `{platform}/profile/full` and
+ * `prism/format-lift` read up to `max` pages in one call, the first at the flat
+ * price and each further page at `step` credits (the posts endpoint's own page
+ * price), refunding pages not read. The step is the band's spread over the
+ * further pages; undefined when the band does not split into whole credits.
+ */
+export function pagesLever(e: Endpoint): { max: number; step: number } | undefined {
+  const param = e.optionalParams.find((o) => o.name === "pages");
+  if (!param || e.pricing.model !== "metered" || e.pricing.maxCost === undefined) return undefined;
+  const fromText = /\b1-(\d+)\b/.exec(param.description ?? "");
+  const max = param.maximum ?? (fromText ? Number(fromText[1]) : undefined);
+  if (!max || max < 2) return undefined;
+  const spread = e.pricing.maxCost - e.pricing.cost - joinsCeiling(e);
+  const step = spread / (max - 1);
+  return Number.isInteger(step) && step > 0 ? { max, step } : undefined;
+}
+
+/** Credits the further pages asked with `pages` add to the first page's price. */
+function pagesCredits(e: Endpoint, params: Record<string, unknown>): number {
+  const lever = pagesLever(e);
+  const pages = Number(params.pages);
+  if (!lever || !Number.isFinite(pages) || pages <= 1) return 0;
+  return (Math.min(Math.floor(pages), lever.max) - 1) * lever.step;
+}
+
+/**
+ * Whether a metered band is fully explained by the page, its `include=` joins,
+ * its metered judgments and its `pages` lever — then local arithmetic is exact.
+ * Any other meter (per-row `limit`, page walks the rule describes) is not.
  */
 export function bandExplained(e: Endpoint): boolean {
   if (e.pricing.model !== "metered" || e.pricing.maxCost === undefined) return true;
   const labels = e.judgments?.labels;
+  const lever = pagesLever(e);
   const explained =
     e.pricing.cost +
+    (lever ? (lever.max - 1) * lever.step : 0) +
     joinsCeiling(e) +
     (labels && (labels.metered.length > 0 || labels.free.includes("intent")) ? judgmentHoldMax(e) : 0) +
     (e.judgments?.relevance ? judgmentHoldMax(e) : 0);
@@ -86,6 +114,7 @@ export function localQuote(endpoint: Endpoint, params: Record<string, unknown>):
     hold = quoteHydration(endpoint, include, Number.isFinite(limit) ? limit : undefined).held;
   }
   if (endpoint.judgments) hold += quoteJudgments(endpoint, params).held;
+  hold += pagesCredits(endpoint, params);
   // A band that is nothing but the page, its joins and its judgments is
   // quoted exactly above; only a band that meters on something else is
   // budgeted at its ceiling — less the joins this call does not turn on.

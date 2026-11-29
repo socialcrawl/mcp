@@ -21,6 +21,8 @@ export const SUPPLIER_TOKENS = [
   "bright data",
   "yourhomedepot",
   "hikerapi",
+  // Hacker News search's provider (codebase-40 ruling, 29/11/2026).
+  "algolia",
 ] as const;
 
 export const INTERNAL_TOKENS = ["triage-", "UPSTREAM_ERROR)", "-fieldmaps"] as const;

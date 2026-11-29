@@ -82,7 +82,8 @@
   {
     "query": "github repo stars",
     "expected": [
-      "github/repo"
+      "github/repo",
+      "github/repo/star-history"
     ]
   },
   {

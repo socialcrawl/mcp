@@ -77,6 +77,8 @@ interface DumpEndpoint {
   streaming?: string;
   recommended_timeout_s?: number | null;
   budget_ms?: number | null;
+  /** The endpoint's own route budget (registry `routeBudgetMs`), when the dump carries it. */
+  route_budget_ms?: number | null;
   pagination?: {
     style: string;
     nativeParam: string;
@@ -215,9 +217,9 @@ const PLATFORM_DESCRIPTIONS: Record<string, string> = {
   youtube:
     "Channels, videos, shorts, comments and replies (a video with comments turned off answers free with `comments_disabled`), related ('up next') videos, video sponsors, playlists and playlist items, community posts, keyword/hashtag/advanced search (with `features` filters) and autocomplete suggestions, search inside one channel (channel/search), a channel's podcasts, trending videos and shorts, channel live streams, `sort=oldest` on channel videos and shorts and sorts on lives and playlists, channel contact email and country lookup (channel/about — billed only when an address is returned), downloadable media files (audio, video, subtitles, thumbnails), a video's playback availability by country (`include=availability` on youtube/video), batch video/channel/transcript lookups, and video transcripts.",
   twitter:
-    "Profiles and X's About-this-account details (profile/about: country the account is based in, sign-up source, username changes, verification breakdown), tweets and their replies, tweet search, hashtag search and account-mention search, user search, a user's media tweets, followers, following, retweeters, communities, community tweets, video transcripts, and AI-powered natural-language X search via Grok with citations.",
+    "Profiles and X's About-this-account details (profile/about: country the account is based in, sign-up source, username changes, verification breakdown), tweets and their replies (an X Article post carries its full body), the full text of an X Article (article), the posts that quote a post (tweet/quotes), tweet search, hashtag search and account-mention search, user search, a user's media tweets, followers, following, retweeters, communities, community tweets, video transcripts, and AI-powered natural-language X search via Grok with citations.",
   linkedin:
-    "Personal profiles (single sub-resources, or one-call bundles: profile/all, profile/complete, profile/with-posts) and company pages (incl. lookup by website domain, also-viewed pages, employee counts by location), posts and post-with-comments, reposts, reactions, group and company posts, post comments and replies, Pulse articles with their comments and reactions, people search (keyword or a search-results URL), company and hashtag search, similar members, structured profile sub-resources (experiences, educations, skills, position skills, top position, honors, certifications, publications, volunteers, recommendations, followed companies/groups/schools/newsletters/Top Voices, images, videos, last activity), jobs (job search, company jobs, jobs a member posted, a job's hiring team, job details), the endorsers of a member's skill, the profile sections languages, projects, patents, organizations, courses, test scores and featured items, up to 25 company pages in one call (company/bulk), company insights and job counts, groups, location/school/industry search, the complete post-history archive walk (profile/posts/archive — metered per post), post transcripts, and the LinkedIn Ad Library (ad details incl. payer and video renditions, ad search). Post lists carry exact publish times, and post search filters by `mentions_company` / `mentions_member`.",
+    "Personal profiles (single sub-resources, or one-call bundles: profile/all, profile/complete, profile/with-posts) and company pages (incl. lookup by website domain, also-viewed pages, employee counts by location), posts and post-with-comments, reposts, the members who reshared a post (post/reposters), reactions, group and company posts, post comments and replies, Pulse articles with their comments and reactions, people search (keyword or a search-results URL), company and hashtag search, similar members, structured profile sub-resources (experiences, educations, skills, position skills, top position, honors, certifications, publications, volunteers, recommendations, followed companies/groups/schools/newsletters/Top Voices, images, videos, last activity), jobs (job search, company jobs, jobs a member posted, a job's hiring team, job details), the endorsers of a member's skill, the profile sections languages, projects, patents, organizations, courses, test scores and featured items, up to 25 company pages in one call (company/bulk), company insights and job counts, groups, location/school/industry search, the complete post-history archive walk (profile/posts/archive — metered per post), post transcripts, and the LinkedIn Ad Library (ad details incl. payer and video renditions, ad search). Post lists carry exact publish times, and post search filters by `mentions_company` / `mentions_member`.",
   facebook:
     "Pages, groups and group posts, a group's upcoming events (group/events, `include=details` for start time, venue, hosts and RSVPs), posts, comments and replies (with sticker, GIF and image media), photos, reels (incl. the full reels feed with per-item view counts), events and event search, Marketplace (keyword search, location search, item details), video and ad transcripts, keyword search over posts, pages, people, videos and groups (search/*), hashtag and page-mention search, and the full Facebook Ad Library (ads, company ads filterable by publisher platform and ad category, ad search with canonical post rows, company search, advertiser profiles). `include=group` on facebook/post fills the group's name and member count; `include=details` on facebook/profile adds the verified flag and following count at no extra credit.",
   reddit:
@@ -307,13 +309,13 @@ const PLATFORM_DESCRIPTIONS: Record<string, string> = {
   polymarket:
     "Polymarket prediction markets — a direct market search (1 credit), and `research`: a server-side fan-out that expands a topic across multiple queries and ranks the merged events.",
   hackernews:
-    "Story search, the front-page feeds (top, new, best, Ask HN, Show HN, job; up to 100 a page), story details and comment trees by id or URL, and user profiles. Backed by the public Algolia HN API.",
+    "Story search, the front-page feeds (top, new, best, Ask HN, Show HN, job; up to 100 a page), story details and comment trees by id or URL, and user profiles.",
   quora:
     "Question search and question details, answer search, Space post search, profile search, and Space/topic search.",
   douyin:
     "Douyin (China's TikTok) — video search, creator profiles and their video feeds, single video detail, video comments and comment replies, creator search, and the hot-search trending board. Most lanes are metered per row returned, so cap `limit` before you call.",
   github:
-    "Users, repositories (stars, forks, open issues, language, last push), user repos, repository search with GitHub qualifiers (`topic:`, `language:`, `stars:>N`), READMEs, releases, issues and pull requests (state, close reason, merged, labels, full body), issue/PR comments, issue/PR search, and composite repo top-issues/dossier + user profile-velocity reports. Backed by the official GitHub REST API.",
+    "Users, repositories (stars, forks, open issues, language, last push), user repos, repository search with GitHub qualifiers (`topic:`, `language:`, `stars:>N`), READMEs, releases, issues and pull requests (state, close reason, merged, labels, full body), issue/PR comments, issue/PR search, a repository's star history by week (repo/star-history), and composite repo top-issues/dossier + user profile-velocity reports. Backed by the official GitHub REST API.",
   tavily:
     "Web search with optional LLM-synthesised answer, content extraction from URLs, lightweight sitemap discovery, and full multi-page crawl.",
   naver:
@@ -585,6 +587,7 @@ function renderEndpoint(e: DumpEndpoint): string {
     lines.push(`    recommended_timeout_s: ${e.recommended_timeout_s},`);
   }
   if (typeof e.budget_ms === "number") lines.push(`    budget_ms: ${e.budget_ms},`);
+  if (typeof e.route_budget_ms === "number") lines.push(`    route_budget_ms: ${e.route_budget_ms},`);
   if (e.pagination) {
     const parts = [
       `style: ${str(e.pagination.style)}`,

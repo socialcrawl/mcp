@@ -196,6 +196,14 @@ export function structureEnvelope(env: unknown, quotedMax?: number): Json {
   };
   collect(e.warnings);
   if (isObject(data)) collect(data._warnings);
+  // API-231: a dry run the live call would refuse answers 200 with
+  // `valid: false` and the live 400 in `data.refusal`; say so, or the "ok"
+  // summary reads as a green light.
+  if (isObject(data) && data.valid === false && isObject(data.refusal)) {
+    const r = data.refusal;
+    const why = typeof r.next_step === "string" ? r.next_step : typeof r.message === "string" ? r.message : "see data.refusal";
+    warnings.push(`dry run: the live call would be refused. ${why}`);
+  }
   if (warnings.length > 0) out.warnings = warnings;
   if (e.hint !== undefined && e.hint !== null) out.hint = e.hint;
 

@@ -45,9 +45,26 @@ function recordFetch(make: (url: string, init: RequestInit) => Response | Promis
 }
 
 describe("SSE endpoints", () => {
-  it("prism/answers: asks for a stream and returns the assembled answer", async () => {
+  it("prism/answers (sse-default, API-238): asks for one JSON envelope by default", async () => {
+    const envelope = {
+      success: true,
+      data: { answers_by_engine: { perplexity: "The final answer." }, legs: [], premium_credits: 12 },
+      credits_used: 15,
+      credits_remaining: 85,
+    };
+    const calls = recordFetch(() => new Response(JSON.stringify(envelope), { status: 200, headers: { "content-type": "application/json" } }));
+    const out = await requestStructured(ctx, { platform: "prism", resource: "answers", params: { query: "is x safe" }, idempotencyKey: "k-1" });
+    expect(calls[0].headers.Accept).toBe("application/json");
+    expect(calls[0].headers["Idempotency-Key"]).toBe("k-1");
+    const sc = out.structured as Record<string, any>;
+    expect(sc.ok).toBe(true);
+    expect(sc.credits.used).toBe(15);
+    expect(sc.data.premium_credits).toBe(12);
+  });
+
+  it("prism/answers with stream=true: asks for a stream and returns the assembled answer", async () => {
     const calls = recordFetch(() => sse(ANSWER_FRAMES));
-    const out = await requestStructured(ctx, { platform: "prism", resource: "answers", params: { query: "is x safe" } });
+    const out = await requestStructured(ctx, { platform: "prism", resource: "answers", params: { query: "is x safe", stream: "true" } });
     expect(calls[0].headers.Accept).toBe("text/event-stream");
     expect(out.text).not.toMatch(/^Error/m);
     expect(out.text).toContain("The final answer.");

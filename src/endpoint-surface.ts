@@ -208,6 +208,7 @@ export const TOOL_TITLES: Record<string, string> = {
   get_naver_place_rank: "Where a place ranks on Naver Map",
   get_naver_place_search: "Search Naver Map places",
   get_producthunt_leaderboard: "Product Hunt leaderboard for any period",
+  search_reddit: "Search Reddit posts, scored for relevance",
 };
 
 export interface EndpointToolAnnotations {

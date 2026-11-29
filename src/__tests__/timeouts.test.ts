@@ -59,7 +59,11 @@ describe("timeoutSecondsFor", () => {
 
 describe("wantsStream", () => {
   it("is true for streaming=always", () => {
-    expect(wantsStream(findEndpoint("prism", "answers"), { query: "q" })).toBe(true);
+    expect(wantsStream({ streaming: "always" }, { query: "q" })).toBe(true);
+  });
+  it("is true for streaming=sse-default only when the caller sends stream=true (API-238)", () => {
+    expect(wantsStream(findEndpoint("prism", "answers"), { query: "q" })).toBe(false);
+    expect(wantsStream(findEndpoint("prism", "answers"), { query: "q", stream: "true" })).toBe(true);
   });
   it("is true only when the registry's trigger param carries the value", () => {
     const e = findEndpoint("prism", "video-intel");

@@ -2,7 +2,7 @@ import { findPlatform } from "../data/platforms.js";
 import { findEndpoint, getEndpointsByPlatform } from "../data/endpoints.js";
 import { makeRequest, apiRequest } from "../client.js";
 import type { ProgressTick, ResponseMeta } from "../client.js";
-import { timeoutSecondsFor, wantsStream } from "../timeouts.js";
+import { SSE_DEFAULT, timeoutSecondsFor, wantsJsonEnvelope, wantsStream } from "../timeouts.js";
 import { pollLine, requestJobHandle } from "../jobs.js";
 import { formatCost, worstCaseCost } from "../pricing.js";
 import type { ApiContext } from "../context.js";
@@ -200,6 +200,9 @@ export function asyncJobEligible(endpoint: Endpoint): boolean {
     endpoint.method === "GET" &&
     endpoint.execution !== "async" &&
     endpoint.streaming !== "always" &&
+    // An sse-default route (prism/answers) would stream inside a job; the
+    // backend keeps it out of jobs too (async-get.ts, F-66).
+    endpoint.streaming !== SSE_DEFAULT &&
     !endpoint.optionalParams.some((p) => p.name === "async") &&
     !endpoint.params.some((p) => p.name === "async")
   );
@@ -463,6 +466,7 @@ async function runRequest(
   const longCall = {
     timeoutMs: timeoutSecondsFor(endpoint) * 1000,
     stream: wantsStream(endpoint, merged),
+    json: wantsJsonEnvelope(endpoint, merged),
     onProgress: input.onProgress,
     meta: callMeta,
   };

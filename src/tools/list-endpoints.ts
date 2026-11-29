@@ -137,7 +137,9 @@ function detailBlock(e: Endpoint): string[] {
     notes.push(
       e.streaming === "accept-header"
         ? "**Streaming:** send `Accept: text/event-stream` for SSE, or `application/json` for one sync envelope."
-        : e.streaming === "always"
+        : e.streaming === "sse-default"
+          ? "**Streaming:** SSE by default; `stream=false` or `Accept: application/json` returns one JSON envelope."
+          : e.streaming === "always"
           ? "**Streaming:** always SSE — there is no sync variant."
           : `**Streaming:** streams SSE when \`${e.streaming}\`.`,
     );

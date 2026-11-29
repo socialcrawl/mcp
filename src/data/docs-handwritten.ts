@@ -155,6 +155,11 @@ Judged lists carry free default labels (posts: sponsored, intent, niche · comme
 - **\`since\` / \`stop_at_id\`** — end a walk at rows you already hold; fewer pages billed.
 - **\`scan_pages\`** (comment lanes) — each page that added comments is billed; a page of only repeats is free.
 - **\`include=\`** — row joins hold per row and keep only rows filled fresh (see \`hydration\`).
+- **\`pages\`** (\`{platform}/profile/full\`, \`prism/format-lift\`) — reads up to 5 pages of posts in one call: the first at the flat price, each further page at the posts endpoint's own page price (1 credit, 5 on LinkedIn), with pages not read refunded.
+
+## Composites and partial answers
+
+Composites (\`prism/*\`) charge in full when half their legs or more return data. They refund half when fewer do, and all when none do, naming each leg that failed (not a 404) in \`data._warnings\`. \`prism/answers\` reports \`data.premium_credits\`, the part of its flat price above its legs, so the legs plus \`premium_credits\` equal the charge.
 
 ## What is never charged
 
@@ -173,6 +178,8 @@ Judged lists carry free default labels (posts: sponsored, intent, niche · comme
 ## Verifying a charge
 
 \`socialcrawl_account\` with \`view: "transactions"\` returns the credit ledger: every deduction and refund with \`amount\`, \`balance_after\`, \`endpoint\`, and \`request_id\`. Deductions are negative and refunds positive, so a page of amounts sums to the balance delta. Look up a specific call with \`requestId\` to see exactly what a metered endpoint settled at.
+
+A walk (\`max_pages\`, \`max_items\`, \`max_credits\`) bills each page as its own ledger row, and every one of them, refunds included, carries the walk's own request id as \`metadata.walk_request_id\`. \`request_id\` set to the walk's id returns the whole walk's charges and refunds in one read, and each receipt names its \`walk_request_id\`.
 
 ## Tagging charges by client: \`x-client-tag\`
 
@@ -229,10 +236,16 @@ All errors follow the same envelope — every \`/v1\` exit is JSON, never a bare
 | \`RATE_LIMITED\` | 429 | **yes** | Over the 600 requests/minute per-key window (AIP-09). Unbilled |
 | \`CONCURRENCY_LIMIT\` | 429 | **yes** | More than 50 simultaneous requests on the same key |
 | \`UPSTREAM_ERROR\` | 502 | **yes** | Upstream source failed — credits refunded automatically |
-| \`SERVICE_UNAVAILABLE\` | 503 | **yes** | Circuit breaker open — credits refunded, response includes \`Retry-After: 30\` |
+| \`SERVICE_UNAVAILABLE\` | 503 | **yes** | Circuit breaker open (\`Retry-After: 30\`), or the service is briefly saturated (\`Retry-After: 5\`) — credits refunded |
 | \`INTERNAL_ERROR\` | 500 | **yes** | Bug on our side — credits refunded; the request ID is the fastest way to report it |
 
-A request that hits the request-scoped deadline returns a JSON 504 with the credit refunded before the serverless kill.
+A request that hits the request-scoped deadline returns a JSON 504 with the credit refunded before the serverless kill. A \`GET\` has 48 s for its upstream work (transcripts, Discover and a few other long routes have their own, longer limits); a call still running at 54 s gets the error envelope with a request id and \`Retry-After\`, its credits refunded and the work left to finish, so a retry after the wait can come from the cache at no charge.
+
+**Brief saturation is a fast, free 503.** When the database is queued up or the account's balance row is locked by another call, the request answers 503 \`SERVICE_UNAVAILABLE\` with \`Retry-After: 5\` within about 3 to 11 s, instead of hanging to 60 s. A request with under half a second of its time left answers the same refunded 503 with \`Retry-After: 5\` rather than starting a source call it cannot finish. Wait 5 s and retry with the same \`Idempotency-Key\`.
+
+**Nothing matching is not an error.** A search or list that ran and found nothing answers 200 with an empty list, \`data.empty_reason\` (for example \`no_matches\`, \`row_filtered\`, \`already_seen\`) and 0 credits, where several lanes used to answer a 404: the tag and mention searches with \`since\` or \`query\`, \`google/business/reviews\` with \`since\` or \`query\`, app-store reviews of a real app with none, \`twitter/tweet/retweeters\` of a post nobody retweeted, \`prism/launch-echo\` with no echo (\`computed.echo: "none"\`) and a GitHub repository with no open issues on \`github/repo/top-issues\`. A wrong id (an app, place or repository that does not exist) is still a refunded 404.
+
+**Transcripts: \`no_captions\` vs \`video_gone\`.** A 404 \`no_captions\` means the video exists but has no caption track and no speech was heard (free). \`video_gone\` means a source stated the video is deleted or private (refunded after one attempt, not three). \`video_too_long\` is a free 400 for a spoken-language transcription past 600 s or 20 MB. A transcript too short for its video gets a second listen before it is billed, and comes back free with \`transcript_unconfirmed\` in \`_warnings\` when the check disagrees or cannot run.
 
 **Bad input on a single-source lane is a free 400.** On lanes served by one source (\`weibo/profile\`, \`goodreads/quotes\`, \`airbnb/search\`, \`airbnb/listing/availability\` and the like), input the source cannot use is \`INVALID_REQUEST\` naming the param, at 0 credits — no longer a refunded, retryable 502. Fix the param; do not retry.
 
@@ -300,7 +313,7 @@ Replays cost **0 credits** — same as cache hits. Idempotency lookup runs *befo
 
 ## Streaming caveat
 
-A streamed (SSE) response is not stored for replay — idempotency applies to the JSON envelope path.`,
+A streamed (SSE) response is not stored for replay — idempotency applies to the JSON envelope path. This server calls the streaming endpoints for their JSON envelope (\`search/everywhere\` and the other \`accept-header\` routes, and \`prism/answers\`, which streams by default unless asked for JSON), so a key replays there too. Send \`stream=true\` on \`prism/answers\` only if you want the stream and accept that it cannot be replayed.`,
 
   pagination: `# SocialCrawl API — Pagination
 
@@ -345,6 +358,14 @@ Server-side composites marked *paginatable* (e.g. \`prism/comments\`) walk every
 ## Walk several pages in one call: \`max_pages\`, \`max_items\`, \`max_credits\`
 
 Where an endpoint declares them (about 200 lists do), one call walks pages and returns the rows from all of them, after any row filter: \`max_pages\` (1-50) walks up to that many pages, \`max_items\` (1-5000) walks until the response holds at least that many rows, and \`max_credits\` (1-100000) caps what the call may spend across every page (sent alone it walks as far as the budget goes, up to 50 pages). Each page walked is billed exactly as one call (a cached page is free). \`data.walk.stopped\` says why the walk ended (\`end\`, \`max_pages\`, \`max_items\`, \`max_credits\`, \`time_budget\`, \`page_error\`) and \`pagination.next_cursor\` continues from there — send it with the same params to resume a walk that stopped on \`time_budget\`. The row filters \`min_views\`, \`max_age_days\` and \`sort_rows=views\` run on our side across every page walked; \`data.walk.discarded\` counts what they removed.
+
+**What the walk report tells you.** \`data.walk.oldest_published_at\` and \`newest_published_at\` say which dates the rows read span, so a \`time_budget\` stop tells you how far back it got (its \`_warnings\` line names the date reached). \`data.walk.end_reason: "source_depth"\` marks an \`end\` that came before your \`since\`: the source served nothing older, and a line names the oldest date served. \`data.walk.gaps\` lists any jump of more than 7 days between consecutive pages of a newest-first list. \`data.walk.rows_dropped_by_relevance\` counts rows a \`relevance=filter\` removed (the default relevance score never drops a row).
+
+**\`page_error\` is not the end.** A later page that comes back empty with no proof the list is over stops the walk with \`stopped: "page_error"\` and the cursor to resume, never \`end\`; an empty page right after one that said there was more is read once more, uncached, before the walk gives up. \`total\` is \`null\`, not 0, when the source does not say.
+
+**\`max_credits\` or \`max_items\` without \`max_pages\`** walks up to the default of 50 pages, and a walk that read more than 2 pages that way says so in \`data._warnings\`. Send \`max_pages\` to bound it.
+
+**On a lane that does not walk** (for example \`twitter/search/mentions\` or \`reddit/profile/comments\`), \`max_pages\`, \`max_items\` and \`max_credits\` are ignored, and the \`_warnings\` line says the lane does not walk pages in one call and names \`cursor\` with \`pagination.next_cursor\` (or the lane's own \`limit\` and \`before\`). \`socialcrawl_collect\` walks those lanes page by page for you.
 
 ## Incremental polling: \`since\` and \`stop_at_id\`
 

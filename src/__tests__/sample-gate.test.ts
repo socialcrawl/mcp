@@ -762,3 +762,19 @@ describe("exemption reach: the owner's own lists stay exempt (final review)", ()
     expect(issues({ items: [{ UserNickname: "user_a1b2c3", QuestionSummary: "Does it fit a king bed" }] }, "kohls/questions")).not.toEqual([]);
   });
 });
+
+describe("the corpus redactor's digit pseudonyms (codebase-40, 29/11/2026)", () => {
+  const row = (id: string) =>
+    JSON.stringify({ endpoint: "/v1/weibo/search/users", redacted: true, data: { items: [{ author: { id, username: "user_09e061", display_name: "user_a665bd" } }] } });
+
+  it("accepts an author id in the redactor's pseudonym band, 990000 plus 8 digits", () => {
+    expect(findSampleIssues(row("99000003562556"))).toEqual([]);
+  });
+
+  it("still rejects a real numeric author id and anything outside the band", () => {
+    for (const id of ["1234567890123", "9900000356255", "990000035625561", "99000003562a56"]) {
+      expect(findSampleIssues(row(id)).join("\n"), id).toMatch(/closed format for "id"|person id not redacted/);
+    }
+  });
+
+});
