@@ -659,7 +659,10 @@ tools as `/mcp`, for the 24 slugs in `src/listings.ts`. Each known listing:
   route and never from a caller's header. The API records it as the call's
   surface only beside this server's own user agent.
 
-An unknown slug is served and gated exactly like `/mcp`, unlabelled. `/chatgpt`
+An unknown slug is served and gated exactly like `/mcp`, unlabelled: its 401 names
+`/mcp`'s resource metadata, so a client signs in for `/mcp`. The authorization
+server refuses the slug's own address as a resource (`invalid_target`); only the
+24 listed addresses are audiences. `/chatgpt`
 sends `mcp:chatgpt`. `/mcp` sends nothing. Tests: `listing-routes.test.ts`.
 
 ---

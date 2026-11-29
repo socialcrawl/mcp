@@ -510,6 +510,26 @@ export function prepareSample(raw: Record<string, unknown>): { sample: Record<st
 }
 
 /**
+ * A `post.ext.mentions` entry is post content, not a leak, when the same row's
+ * kept post text shows it as an @handle (case-insensitive, whole handle): the
+ * corpus redactor keeps the sample subject's own public post on purpose, so
+ * masking the list alone would protect nothing ("RT @handle: ..."). A mention
+ * the text does not show is still flagged.
+ */
+function mentionShownInKeptText(root: unknown, path: string[], raw: string): boolean {
+  const i = path.length - 2;
+  if (i < 1 || path[i] !== "mentions" || path[i - 1] !== "ext" || !/^\d+$/.test(path[i + 1] ?? "")) return false;
+  let node: unknown = root;
+  for (const seg of path.slice(0, i - 1)) node = isObj(node) ? node[seg] : Array.isArray(node) ? node[Number(seg)] : undefined;
+  const content = isObj(node) ? node.content : undefined;
+  const text = isObj(content) && typeof content.text === "string" ? content.text : undefined;
+  const want = raw.trim().replace(/^@/, "").toLowerCase();
+  if (!text || !/^[A-Za-z0-9_.]+$/.test(want)) return false;
+  for (const m of text.matchAll(/@([A-Za-z0-9_.]+)/g)) if (m[1]!.replace(/\.+$/, "").toLowerCase() === want) return true;
+  return false;
+}
+
+/**
  * Everything wrong with a sample, as short strings; empty means safe to ship.
  * `keyArg` is `platform/resource`; it defaults to the sample's own endpoint.
  */
@@ -564,6 +584,7 @@ export function findSampleIssues(json: string, keyArg = ""): string[] {
         const ok = kind === "ip" ? docIp(raw) : kind === "email" ? allowedEmail(raw) : kind === "phone" ? allowedPhone(raw) : false;
         if (!ok) add(`${kind} value under key "${leafKey}" at ${at}`);
       }
+      if (mentionShownInKeptText(parsed, path, raw)) return;
       if (ctx.strict && !isPlaceholder(raw) && !ISO_LIKE.test(raw)) {
         const bareItem = /^\d+$/.test(leaf);
         const safeRe = SAFE_KEYS[leaf];

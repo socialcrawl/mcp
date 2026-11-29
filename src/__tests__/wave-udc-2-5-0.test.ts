@@ -23,8 +23,8 @@ const opt = (e: Endpoint, name: string) => e.optionalParams.find((o) => o.name =
 const fields = (p: string, r: string) => (outputsFor(ep(p, r))?.fields ?? []).map((f) => f.path);
 
 describe("UDC wave: catalogue", () => {
-  it("is built from the deployed registry 3a2e32234cbe: 806 endpoints", () => {
-    expect(REGISTRY_FINGERPRINT.slice(0, 12)).toBe("3a2e32234cbe");
+  it("is built from the deployed registry 01d183555365 (batch 2 on top of 3a2e32234cbe): 806 endpoints", () => {
+    expect(REGISTRY_FINGERPRINT.slice(0, 12)).toBe("01d183555365");
     expect(REGISTRY_STATS.totalEndpoints).toBe(806);
     expect(ENDPOINTS).toHaveLength(806);
   });
@@ -98,6 +98,15 @@ describe("UDC wave: new leaves on X, Reddit, TikTok, YouTube and LinkedIn", () =
     expect(fields("twitter", "search/tweets")).toEqual(
       expect.arrayContaining(["post.ext.author_listed_count", "post.ext.author_professional_type"]),
     );
+  });
+
+  it("API-319 scope: listed count and professional type are on user/tweets, search/tweets and user/media only, not tweet or replies", () => {
+    for (const r of ["user/tweets", "search/tweets", "user/media"]) {
+      expect(fields("twitter", r), r).toEqual(expect.arrayContaining(["post.ext.author_listed_count", "post.ext.author_professional_type", "post.ext.author_bio"]));
+    }
+    for (const r of ["tweet", "tweet/replies", "community/tweets"]) {
+      expect(fields("twitter", r), r).not.toContain("post.ext.author_listed_count");
+    }
   });
 
   it("X profiles: verification_type, affiliates_count, affiliate_label, media_count", () => {

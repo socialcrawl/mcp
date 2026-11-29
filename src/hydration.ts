@@ -67,6 +67,12 @@ export function csvHas(value: string | undefined, token: string): boolean {
  * the wider lookup already answers it, and the endpoint prices the pair as the
  * wider lane alone (`instagram/search/reels`: `include=creator,country` holds
  * what `include=creator` holds, because the creator card carries the country).
+ *
+ * Only a lane that reads a DIFFERENT sibling is answered by the wider lookup
+ * (the creator card replaces the country panel). Two lanes on the same
+ * sibling are each held in full: `search/reels` `include=counts,engagement`
+ * holds 1 + 30 + 30 = 61 (`credits/dynamic-cost.ts`, UDC-97), even though the
+ * reel is looked up once and the settle refunds the overlap.
  */
 function withoutSubsumed(lanes: HydrationLane[]): {
   kept: HydrationLane[];
@@ -77,6 +83,7 @@ function withoutSubsumed(lanes: HydrationLane[]): {
     const by = lanes.find(
       (other) =>
         other !== lane &&
+        other.sibling !== lane.sibling &&
         other.fills.length > lane.fills.length &&
         lane.fills.every((f) => other.fills.includes(f)),
     );

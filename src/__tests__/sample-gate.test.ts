@@ -778,3 +778,32 @@ describe("the corpus redactor's digit pseudonyms (codebase-40, 29/11/2026)", () 
   });
 
 });
+
+describe("sample gate: post.ext.mentions that the kept post text already shows (batch 2, 29/11/2026)", () => {
+  const tweets = (text: string, mentions: string[]): string =>
+    JSON.stringify({
+      endpoint: "/v1/twitter/user/tweets",
+      data: { items: [{ post: { content: { text }, ext: { mentions } } }] },
+      redacted: true,
+    });
+  const mentionIssues = (json: string) => findSampleIssues(json, "twitter/user/tweets").filter((i) => /ext\.mentions/.test(i));
+
+  it("passes a mention that appears, case-insensitively, as an @handle in the same row's text", () => {
+    expect(mentionIssues(tweets("RT @SeanParnellASW: a public post", ["@seanparnellasw"]))).toEqual([]);
+    expect(mentionIssues(tweets("RT @ocak_naufal: Yeah", ["ocak_naufal"]))).toEqual([]);
+  });
+
+  it("still flags a mention that the text does not show", () => {
+    expect(mentionIssues(tweets("RT @ocak_naufal: Yeah", ["@someone_else"]))).toHaveLength(1);
+    expect(mentionIssues(tweets("no handles here", ["@ocak_naufal"]))).toHaveLength(1);
+  });
+
+  it("does not take a longer handle as the mention (prefix is not a match)", () => {
+    expect(mentionIssues(tweets("hi @ocak_naufal_2", ["@ocak_naufal"]))).toHaveLength(1);
+  });
+
+  it("ships the two batch-2 samples again", () => {
+    expect(EXAMPLES["twitter/user/tweets"]).toBeDefined();
+    expect(EXAMPLES["facebook/profile/posts"]).toBeDefined();
+  });
+});
