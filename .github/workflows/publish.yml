@@ -80,23 +80,46 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
-      - name: Install mcp-publisher
+      # GitHub's OIDC sign-in to the Registry can publish only names under
+      # io.github.<this repository's owner>/. A server.json name outside that
+      # namespace (the entry still under io.github.RidioDevelopment/, from
+      # before the repository moved) is published by hand with
+      # `mcp-publisher login github`, so skip it here instead of failing red
+      # after npm has already published.
+      - name: Check the Registry name
+        id: registry
         if: steps.check.outputs.publish == 'true'
+        run: |
+          NAME=$(node -p "require('./server.json').name")
+          case "$NAME" in
+            "io.github.${{ github.repository_owner }}/"*)
+              echo "publish=true" >> "$GITHUB_OUTPUT" ;;
+            *)
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+              echo "Registry name $NAME is outside io.github.${{ github.repository_owner }}/, which this workflow can publish; publish it by hand." >> "$GITHUB_STEP_SUMMARY" ;;
+          esac
+
+      - name: Install mcp-publisher
+        if: steps.registry.outputs.publish == 'true'
         run: |
           curl -L "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
 
       - name: Authenticate to MCP Registry
-        if: steps.check.outputs.publish == 'true'
+        if: steps.registry.outputs.publish == 'true'
         run: ./mcp-publisher login github-oidc
 
       - name: Publish to MCP Registry
-        if: steps.check.outputs.publish == 'true'
+        if: steps.registry.outputs.publish == 'true'
         run: ./mcp-publisher publish
 
       - name: Summary
         run: |
           if [ "${{ steps.check.outputs.publish }}" = "true" ]; then
-            echo "Published ${{ steps.check.outputs.version }} to npm and the MCP Registry." >> "$GITHUB_STEP_SUMMARY"
+            if [ "${{ steps.registry.outputs.publish }}" = "true" ]; then
+              echo "Published ${{ steps.check.outputs.version }} to npm and the MCP Registry." >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "Published ${{ steps.check.outputs.version }} to npm; the MCP Registry entry still needs a manual publish." >> "$GITHUB_STEP_SUMMARY"
+            fi
           else
             echo "Version ${{ steps.check.outputs.version }} already published — no action." >> "$GITHUB_STEP_SUMMARY"
           fi

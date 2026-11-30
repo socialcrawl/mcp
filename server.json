@@ -2,20 +2,20 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.RidioDevelopment/socialcrawl",
   "title": "SocialCrawl",
-  "description": "One API for social, commerce, travel, jobs, finance and web data, with exact credit pricing.",
+  "description": "Read public posts, comments, profiles and transcripts across social platforms, from one sign-in.",
   "repository": {
-    "url": "https://github.com/RidioDevelopment/socialcrawl-mcp",
+    "url": "https://github.com/socialcrawl/mcp",
     "source": "github"
   },
   "version": "2.5.0",
   "remotes": [
     {
       "type": "streamable-http",
-      "url": "https://mcp.socialcrawl.dev/mcp",
+      "url": "https://mcp.socialcrawl.dev/mcp/registry",
       "headers": [
         {
           "name": "Authorization",
-          "description": "Bearer <SOCIALCRAWL_API_KEY>. Optional. Discovery tools work without it, and clients that support OAuth can sign in instead. Get a free key at socialcrawl.dev (100 credits, no credit card required).",
+          "description": "Bearer <SOCIALCRAWL_API_KEY>. Optional: clients that support OAuth sign in instead, and discovery tools work without it. Get a free key at socialcrawl.dev (100 free credits).",
           "isRequired": false,
           "isSecret": true
         }
@@ -33,7 +33,7 @@
       "environmentVariables": [
         {
           "name": "SOCIALCRAWL_API_KEY",
-          "description": "Your SocialCrawl API key. Get a free key at socialcrawl.dev (100 credits, no credit card required).",
+          "description": "Your SocialCrawl API key. Get a free key at socialcrawl.dev (100 free credits).",
           "isRequired": true,
           "isSecret": true,
           "format": "string"
