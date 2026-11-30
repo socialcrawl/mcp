@@ -1,6 +1,6 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.RidioDevelopment/socialcrawl",
+  "name": "io.github.socialcrawl/socialcrawl",
   "title": "SocialCrawl",
   "description": "Read public posts, comments, profiles and transcripts across social platforms, from one sign-in.",
   "repository": {

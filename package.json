@@ -52,9 +52,9 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/RidioDevelopment/socialcrawl-mcp.git"
+    "url": "git+https://github.com/socialcrawl/mcp.git"
   },
-  "mcpName": "io.github.RidioDevelopment/socialcrawl",
+  "mcpName": "io.github.socialcrawl/socialcrawl",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
     "express": "^5.2.1",

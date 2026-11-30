@@ -18,6 +18,7 @@ interface ServerJson {
   packages: Array<{ environmentVariables: Array<{ name: string; description: string }> }>;
 }
 const server = JSON.parse(readFileSync(new URL("../../server.json", import.meta.url), "utf8")) as ServerJson;
+const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { mcpName: string; repository: { url: string } };
 const workflow = readFileSync(new URL("../../.github/workflows/publish.yml", import.meta.url), "utf8");
 
 describe("MCP Registry entry (A12)", () => {
@@ -50,6 +51,15 @@ describe("MCP Registry entry (A12)", () => {
 
   it("links the repository this server is released from", () => {
     expect(server.repository).toEqual({ url: "https://github.com/socialcrawl/mcp", source: "github" });
+    expect(pkg.repository.url).toBe("git+https://github.com/socialcrawl/mcp.git");
+  });
+
+  it("is named under the repository owner's namespace, so CI publishes it, and npm's mcpName matches (owner's decision, 30/11/2026)", () => {
+    // The Registry checks that the npm package's mcpName equals the server
+    // name, so the two move together, before 2.5.0 reaches npm.
+    expect(server.name).toBe("io.github.socialcrawl/socialcrawl");
+    expect(pkg.mcpName).toBe(server.name);
+    expect(server.name.startsWith(`io.github.${server.repository.url.split("/")[3]}/`)).toBe(true);
   });
 
   it("publishes to the Registry from CI only when GitHub's sign-in can publish that name", () => {

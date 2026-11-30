@@ -81,10 +81,12 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       # GitHub's OIDC sign-in to the Registry can publish only names under
-      # io.github.<this repository's owner>/. A server.json name outside that
-      # namespace (the entry still under io.github.RidioDevelopment/, from
-      # before the repository moved) is published by hand with
-      # `mcp-publisher login github`, so skip it here instead of failing red
+      # io.github.<this repository's owner>/. The entry is
+      # io.github.socialcrawl/socialcrawl (owner's decision, 30/11/2026; the
+      # old io.github.RidioDevelopment/socialcrawl entry predates the move to
+      # github.com/socialcrawl/mcp), so this runs on every release. A name
+      # outside that namespace is published by hand with
+      # `mcp-publisher login github`; skip it here instead of failing red
       # after npm has already published.
       - name: Check the Registry name
         id: registry
