@@ -9,6 +9,7 @@ import { toResult } from "./result.js";
 import { SCOPES } from "./oauth/scopes.js";
 import type { ApiContext } from "./context.js";
 import type { Endpoint } from "./types.js";
+import { TOOL_TEXT } from "./chatgpt-text.js";
 
 type RequestInput = Parameters<typeof requestStructured>[1];
 
@@ -89,18 +90,22 @@ const READ_PINS: Record<string, ReadPin> = {
   "GET prism/discover": {
     drop: ["async"],
     send: { async: "false" },
-    summary: "Search many platforms for keywords or a description, keep a date window, judge every row and return the posts.",
-    see: "For a run too big for one call, use run_prism_discover, which carries on in the background.",
+    see: "For a search too big for one call, use run_prism_discover.",
   },
   "GET prism/creators": {
     drop: ["async"],
     send: { async: "false" },
-    summary:
-      "Find creators (influencers) who post about a niche on TikTok, Instagram, YouTube, X and LinkedIn, or measure and rank creators you already have.",
-    useWhen: "Use it instead of searching each platform and working out engagement yourself.",
-    see: "For a run too big for one call, use run_prism_creators, which carries on in the background.",
+    see: "For more than 100 creators, use run_prism_creators.",
   },
 };
+
+/**
+ * Arguments no read on this surface takes, because each keeps something on
+ * the account for later: `seen` remembers which rows were delivered, and a
+ * prism run's `retention_days` and `new_run` store the run. OpenAI's scan of
+ * 30/11/2026 read them as side effects of a read-only tool.
+ */
+const READ_DROP: readonly string[] = ["seen", "retention_days", "new_run"];
 
 /** The writes a pinned read leaves out, each its own tool that says it writes. */
 export const SAVE_TOOLS: ReadonlyArray<{ name: string; from: string; title: string; summary: string; useWhen: string; send: Record<string, boolean> }> = [
@@ -256,6 +261,51 @@ function toolName(e: Endpoint): string {
   return `${verb}_${body}`;
 }
 
+/** Tool names by "METHOD platform/resource", for naming other tools in text. */
+const TOOL_BY_KEY: ReadonlyMap<string, string> = new Map(
+  ENDPOINTS.filter((e) => !EXCLUDED_FROM_ENDPOINT_SURFACE.has(`${e.method} ${idOf(e)}`)).map((e) => [`${e.method} ${idOf(e)}`, toolName(e)]),
+);
+
+/** An endpoint path in registry text: `post/comments`, `instagram/search/reels`, `GET /v1/yelp/search?term=x`. */
+const PATH_REF = /(?<![\w.:/@#-])(?:(GET|POST|PATCH|DELETE)\s+)?(?:\/v1\/)?([a-z][a-z0-9_-]*(?:\/(?:[a-z0-9][a-z0-9_-]*|\{[a-z_]+\}))+)(\?[A-Za-z0-9_.:=&,<>-]*)?/g;
+/** A hyphenated resource named on its own, as in "run crisis-postmortem". */
+const HYPHEN_REF = /(?<![\w./@#-])[a-z]+(?:-[a-z]+)+(?![\w/-])/g;
+
+/**
+ * Registry text names endpoints by path, relative to the platform or from
+ * /v1/. A reader of this surface knows tools, not paths, so each path that
+ * is an endpoint becomes its tool name; anything else (since/until) stays.
+ */
+function nameTools(text: string, platform: string): string {
+  return text
+    .replace(PATH_REF, (whole, method: string | undefined, path: string, query: string | undefined) => {
+      for (const id of [`${platform}/${path}`, path]) {
+        for (const verb of method ? [method] : ["GET", "POST"]) {
+          const name = TOOL_BY_KEY.get(`${verb} ${id}`);
+          if (name) return query ? `${name} with ${query.slice(1).replace(/&/g, " and ")}` : name;
+        }
+      }
+      return whole;
+    })
+    .replace(HYPHEN_REF, (word) => TOOL_BY_KEY.get(`GET ${platform}/${word}`) ?? word);
+}
+
+/**
+ * "…, instead of doing X yourself" reads to a reviewer as telling the model to
+ * prefer this plugin over another way of working. The clause goes; a sentence
+ * that is nothing without it has a written text in TOOL_TEXT instead.
+ */
+const DIY_CLAUSE = /,?\s+(?:instead of|without|rather than) [^.;]*?\b(?:yourself|by hand|guessing at the fix|reading the documentation site)\b[^.;]*/g;
+function dropDiyClauses(text: string): string {
+  return text.replace(DIY_CLAUSE, (clause, offset: number, all: string) => (/Use it\s*$/.test(all.slice(0, offset)) ? clause : ""));
+}
+
+/** "a + b" is shorthand a reviewer reads as unclear; it is "a and b". */
+const plainWords = (text: string) => text.replace(/\s\+\s/g, " and ");
+
+/** Registry text as this surface shows it. */
+const surfaceText = (text: string, e: Endpoint) => plainWords(dropDiyClauses(nameTools(text, e.platform)));
+
 function clip(text: string, max: number): string {
   const flat = text.replace(/\s+/g, " ").trim();
   return flat.length <= max ? flat : `${flat.slice(0, max - 1).trimEnd()}…`;
@@ -277,18 +327,19 @@ function costSentence(e: Endpoint): string {
   return `Costs ${cost} credit${cost === 1 ? "" : "s"} per call.`;
 }
 
-function describeTool(e: Endpoint, text: { summary?: string; useWhen?: string; see?: string } = {}): string {
-  const tail = `${text.see ? ` ${text.see}` : ""} ${costSentence(e)} Needs a SocialCrawl account.`;
+function describeTool(e: Endpoint, text: { summary?: string; useWhen?: string; see?: string; cost?: string } = {}): string {
+  const tail = `${text.see ? ` ${text.see}` : ""} ${text.cost ?? costSentence(e)} Needs a SocialCrawl account.`;
   const lead = text.summary ?? (e.summary?.trim() || e.description);
   const useWhen = text.useWhen ?? (e as { purpose?: { use_when?: string | null } }).purpose?.use_when?.trim();
-  const body = useWhen ? `${lead.replace(/\.?$/, ".")} ${useWhen}` : lead;
+  const body = surfaceText(useWhen ? `${lead.replace(/\.?$/, ".")} ${useWhen}` : lead, e);
   return `${clip(body, MAX_DESCRIPTION - tail.length)}${tail}`;
 }
 
 /** A written title, else the summary when it fits, else the summary cut at a word. */
 function titleFor(name: string, e: Endpoint): string {
-  if (TOOL_TITLES[name]) return TOOL_TITLES[name];
-  const flat = (e.summary || `${e.platform}/${e.resource}`).replace(/\s+/g, " ").trim().replace(/\.$/, "");
+  if (TOOL_TEXT[name]?.title) return TOOL_TEXT[name].title!;
+  if (TOOL_TITLES[name]) return plainWords(TOOL_TITLES[name]);
+  const flat = plainWords(e.summary || `${e.platform}/${e.resource}`).replace(/\s+/g, " ").trim().replace(/\.$/, "");
   if (flat.length <= MAX_TITLE) return flat;
   return flat.slice(0, flat.lastIndexOf(" ", MAX_TITLE)).replace(/[\s,:;(]+$/, "");
 }
@@ -307,13 +358,18 @@ function paramSchema(e: Endpoint, p: { name: string; description?: string; type?
     // Batch bodies (ids, urls, items) take a list; a comma list still works.
     schema = z.union([z.string(), z.array(z.unknown())]);
   } else schema = z.string();
-  return p.description ? schema.describe(clip(p.description, MAX_PARAM_DESCRIPTION)) : schema;
+  return p.description ? schema.describe(clip(surfaceText(p.description, e), MAX_PARAM_DESCRIPTION)) : schema;
 }
 
-function inputSchemaFor(e: Endpoint, drop: readonly string[] = []): z.ZodObject<Record<string, ZodTypeAny>> {
+function inputSchemaFor(e: Endpoint, drop: readonly string[] = [], rewrite: Record<string, string | null> = {}): z.ZodObject<Record<string, ZodTypeAny>> {
   const shape: Record<string, ZodTypeAny> = {};
-  for (const p of e.params) shape[p.name] = paramSchema(e, p);
-  for (const p of e.optionalParams) if (!drop.includes(p.name)) shape[p.name] = paramSchema(e, p).optional();
+  const withText = <P extends { name: string; description?: string }>(p: P): P =>
+    typeof rewrite[p.name] === "string" ? { ...p, description: rewrite[p.name]! } : p;
+  for (const p of e.params) shape[p.name] = paramSchema(e, withText(p));
+  for (const p of e.optionalParams) {
+    if (drop.includes(p.name) || rewrite[p.name] === null) continue;
+    shape[p.name] = paramSchema(e, withText(p)).optional();
+  }
   shape[CONFIRM_SPEND_ARG] = z
     .boolean()
     .optional()
@@ -332,10 +388,16 @@ export function endpointTools(): EndpointTool[] {
     const destructive = e.method === "DELETE" || e.method === "PATCH";
     const pin = READ_PINS[keyOf(e)];
     const name = toolName(e);
+    const text = TOOL_TEXT[name] ?? {};
     return {
       name,
       title: titleFor(name, e),
-      description: describeTool(e, { summary: pin?.summary, useWhen: pin?.useWhen, see: pin?.see }),
+      description: describeTool(e, {
+        summary: text.summary ?? pin?.summary,
+        useWhen: text.useWhen ?? pin?.useWhen,
+        see: pin?.see,
+        cost: text.cost,
+      }),
       endpoint: e,
       annotations: {
         readOnlyHint: read,
@@ -344,7 +406,7 @@ export function endpointTools(): EndpointTool[] {
         openWorldHint: true,
       },
       scopes: read ? [SCOPES.spend] : [SCOPES.spend, SCOPES.manage],
-      inputSchema: inputSchemaFor(e, pin?.drop),
+      inputSchema: inputSchemaFor(e, [...(pin?.drop ?? []), ...(read ? READ_DROP : [])], text.params),
       send: pin?.send,
     };
   });

@@ -17,6 +17,7 @@ import {
   createEndpointServer,
   endpointTools,
 } from "../endpoint-surface.js";
+import { TOOL_TEXT } from "../chatgpt-text.js";
 import { surfaceShape } from "./fixtures/mcp-surface-shape.js";
 import type { ApiContext } from "../context.js";
 
@@ -171,6 +172,94 @@ describe("endpointTools: one tool per endpoint", () => {
     expect(byKey("POST", "youtube/videos")?.scopes).toEqual(["socialcrawl:spend"]);
     expect(byKey("POST", "web/crawl")?.scopes).toEqual(["socialcrawl:spend", "socialcrawl:manage"]);
     expect(byKey("DELETE", "web/monitors/{monitor_id}")?.scopes).toEqual(["socialcrawl:spend", "socialcrawl:manage"]);
+  });
+});
+
+/**
+ * OpenAI's second tool scan (30/11/2026) judged the words, not the code: a
+ * read whose argument text says "continues in the background", an endpoint
+ * named by its path, a comparison with another product, a title that says
+ * "every" over a capped call. Each rule here holds for every tool, so a new
+ * endpoint cannot bring one back.
+ */
+describe("the /chatgpt text passes OpenAI's tool scan rules", () => {
+  const tools = endpointTools();
+  const byName = new Map(tools.map((t) => [t.name, t]));
+  const tool = (name: string) => byName.get(name)!;
+  const paramText = (t: (typeof tools)[number]) =>
+    Object.entries(t.inputSchema.shape).map(([k, s]) => {
+      const z = s as { description?: string; _def?: { innerType?: { description?: string } } };
+      return [k, z.description ?? z._def?.innerType?.description ?? ""] as const;
+    });
+  const toolByKey = new Map(tools.filter((t) => !t.name.startsWith("save_")).map((t) => [`${t.endpoint.method} ${t.endpoint.platform}/${t.endpoint.resource}`, t.name]));
+  const PATH = /(?<![\w.:/@#-])(?:(GET|POST|PATCH|DELETE)\s+)?(?:\/v1\/)?([a-z][a-z0-9_-]*(?:\/(?:[a-z0-9][a-z0-9_-]*|\{[a-z_]+\}))+)/g;
+  const resolvesToEndpoint = (text: string, platform: string) =>
+    [...text.matchAll(PATH)].filter(([, m, p]) =>
+      [`${platform}/${p}`, p].some((id) => (m ? [m] : ["GET", "POST"]).some((verb) => toolByKey.has(`${verb} ${id}`))),
+    ).map(([s]) => s);
+
+  it("leaves out of a read every argument that stores something for later", () => {
+    for (const t of tools.filter((x) => x.annotations.readOnlyHint)) {
+      const args = Object.keys(t.inputSchema.shape);
+      for (const writer of ["seen", "retention_days", "new_run"]) expect(args, t.name).not.toContain(writer);
+    }
+  });
+
+  it("never says a read carries on in the background, starts a run or sets up a monitor", () => {
+    const SIDE = /continues? in the background|carries on in the background|more continue|starts? a new run|stays? readable|\b202\b|respond-async|put a Monitor|webhook_rows|\(background\)/i;
+    for (const t of tools.filter((x) => x.annotations.readOnlyHint)) {
+      expect(t.description, t.name).not.toMatch(SIDE);
+      for (const [k, d] of paramText(t)) expect(d, `${t.name}.${k}`).not.toMatch(SIDE);
+    }
+    expect(Object.keys(tool("get_prism_discover").inputSchema.shape)).toEqual(expect.arrayContaining(["keywords", "depth", "continue", "cursor"]));
+  });
+
+  it("names other tools by their tool name, never by an API path", () => {
+    for (const t of tools) {
+      expect(t.description, t.name).not.toContain("/v1/");
+      expect(resolvesToEndpoint(t.description, t.endpoint.platform), t.name).toEqual([]);
+      for (const [k, d] of paramText(t)) {
+        expect(d, `${t.name}.${k}`).not.toContain("/v1/");
+        expect(resolvesToEndpoint(d, t.endpoint.platform), `${t.name}.${k}`).toEqual([]);
+      }
+    }
+    expect(tool("get_tiktok_post_comments").description).toContain("get_tiktok_video_comment_replies");
+    expect(tool("get_reddit_profile_comments").description).toContain("search_reddit_comments");
+  });
+
+  it("only names tools that exist", () => {
+    const NAME = /\b(?:get|search|run|create|update|delete|save)_[a-z0-9_]+[a-z0-9]\b(?!=)/g;
+    for (const t of tools) for (const n of t.description.match(NAME) ?? []) expect(byName.has(n), `${t.name} names ${n}`).toBe(true);
+  });
+
+  it("never compares SocialCrawl with another product or way of working, and writes no symbols for words", () => {
+    const BANNED = /→|\s\+\s|than any|equivalent of|\b(?:instead of|without|rather than)\b[^.;]*\b(?:yourself|by hand)\b|the cheapest|universal|\bVoC\b|the other lanes/i;
+    for (const t of tools) expect(t.description, t.name).not.toMatch(BANNED);
+    expect(tool("get_naver_search_trend").description).not.toContain("Google Trends");
+  });
+
+  it("titles a tool for what one call returns, without every, any or complete", () => {
+    const BANNED = /\b(every|everything|complete|any|universal|ultimate|intel|dossier)\b|\+|→/i;
+    for (const t of tools) expect(t.title, t.name).not.toMatch(BANNED);
+    expect(tool("get_yelp_business_info").title).not.toMatch(/alias/i);
+  });
+
+  it("states one price and one behaviour per tool", () => {
+    expect(tool("search_instagram_hashtag").description).not.toMatch(/flat 5 credits|1 credit a page/);
+    expect(tool("get_youtube_channel_about").description).toMatch(/only when an address/);
+    expect(tool("get_youtube_channel_about").description).not.toMatch(/Costs 25 credits per call/);
+    expect(tool("get_search_everywhere").description).toMatch(/20 credits per search/);
+    expect(tool("get_prism_comments").description).not.toMatch(/to completion/);
+  });
+
+  it("keeps a written text only for tools and arguments that exist", () => {
+    for (const [name, text] of Object.entries(TOOL_TEXT)) {
+      expect(byName.has(name), name).toBe(true);
+      for (const k of Object.keys(text.params ?? {})) {
+        const e = tool(name).endpoint;
+        expect([...e.params, ...e.optionalParams].some((p) => p.name === k), `${name}.${k}`).toBe(true);
+      }
+    }
   });
 });
 

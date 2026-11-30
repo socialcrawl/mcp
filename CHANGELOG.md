@@ -69,6 +69,7 @@ Upgrade-log cursor: API-427 (open: API-027 held, API-063 decide, API-074 held). 
 
 ### Fixed
 
+- **/chatgpt tool text passes OpenAI's tool scan of 30/11/2026.** Read-only tools no longer take `seen`, `retention_days` or `new_run`, and no read says it carries on in the background. Descriptions name other tools by tool name, not API path. Comparisons, "every/any/complete" titles, arrows and conflicting prices are rewritten (`src/chatgpt-text.ts`), and eight tests hold these rules for every tool, so a new endpoint cannot bring one back. `/mcp` is unchanged.
 - **No `/chatgpt` tool marked read-only can write anything** (OpenAI tool scan, 28/11/2026). `get_tiktok_post` and `get_instagram_post` no longer take `download_media`; the save tools above do that. `get_prism_discover` and `get_prism_creators` no longer take `async` and always send `async=false`, so they never carry on in the background; their descriptions point to `run_prism_discover` and `run_prism_creators` for a run too big for one call.
 - **`/chatgpt` titles are at most 60 characters and never end in "…".** 82 long summaries have written titles in `TOOL_TITLES`, and a test fails when a new summary over 60 characters arrives without one.
 - **Open-ended metered costs read as a floor.** "Costs 0 to 10000000 credits per call" is now "Costs from 0 credits per call, depending on how much it returns. Set max_credits to cap it." (any ceiling of 10,000 or more).
