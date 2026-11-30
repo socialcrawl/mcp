@@ -7,8 +7,8 @@ import type { Endpoint } from "../types.js";
 
 /**
  * The upstream-data-completeness wave, batch 4 (deployed e86e92d2d on
- * 30/11/2026; registry 7ae238a672d1; UPGRADE-LOG API-428 to API-437). No new
- * endpoints and no price change; folded into 2.5.0, which has not reached npm.
+ * 30/11/2026; registry 7ae238a672d1; UPGRADE-LOG API-428 to API-439). No new
+ * endpoints; folded into 2.5.0, which has not reached npm.
  */
 
 const ep = (p: string, r: string, m = "GET"): Endpoint => {
@@ -27,7 +27,7 @@ describe("batch 4: catalogue", () => {
   });
 });
 
-describe("batch 4: new params, same prices", () => {
+describe("batch 4: new params (a `query` call is priced as the registry has it today; the owner is deciding it)", () => {
   it("tiktok/location/posts takes a place name (query) or location_id, one of them (API-430)", () => {
     const e = ep("tiktok", "location/posts");
     expect(e.params).toEqual([]);
