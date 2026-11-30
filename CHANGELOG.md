@@ -6,7 +6,14 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.5.0] - 2026-11-29
 
-Re-synced with the backend registry (UPGRADE-LOG API-231 to API-439, registry `7ae238a672d1`, deployed 29/11/2026 and 30/11/2026 in `10b7b0703`, `49ce3219a`, `ceb7610e2`, `d46858346`, `c9af7c8a8`, `6c72625a0` and `e86e92d2d`): 95 platforms / 802 → **820 endpoints**.
+Re-synced with the backend registry (UPGRADE-LOG API-231 to API-444, registry `7ae238a672d1`, deployed 29/11/2026 and 30/11/2026 in `10b7b0703`, `49ce3219a`, `ceb7610e2`, `d46858346`, `c9af7c8a8`, `6c72625a0`, `e86e92d2d` and `00d9f442e`): 95 platforms / 802 → **820 endpoints**.
+
+### Changed (API-442 to API-444)
+
+Wording only; the registry fingerprint and every price stay the same.
+
+- **Sponsor tags.** On the Instagram feed lanes, highlights, hashtag search, reel search and stories, `post.ext.sponsor_tags` `[]` means no paid partner and null means a paid partnership whose partners the record does not name. The `post.ext.sponsored_disclosed` contract now lists `instagram/search/hashtag`, `highlight/detail`, `tagged` and `stories` (with `include=branded`) among the lanes that carry it.
+- **GitHub links in `prism/lookup`.** A GitHub link to anything inside a repo (a pull request, issue, file, folder, wiki or releases page) is read as that repository, with a note in `_warnings`.
 
 ### Added (data completeness batch 4, API-428 to API-439)
 
@@ -68,7 +75,7 @@ No new endpoints and no price rises; every change is additive. The fields reach 
 - **Three more samples are held back.** The `twitter/list/followers`, `community/members` and `community/moderators` captures carry real account handles the gate flags, so those three ship without a sample, beside the 15 above (18 in all; 659 ship).
 - Docs counts: 820 endpoints (537 ladder, 77 flat of which 29 free, 206 metered).
 
-Upgrade-log cursor: API-439 (open: API-027 held, API-063 decide, API-074 held). Registry fingerprint `7ae238a672d167c1d9b41e01b19992ac5e988b23433fe43ee17d4ec209af9fa4`.
+Upgrade-log cursor: API-444 (open: API-027 held, API-063 decide, API-074 held). Registry fingerprint `7ae238a672d167c1d9b41e01b19992ac5e988b23433fe43ee17d4ec209af9fa4`.
 
 ### Added (store listings)
 
