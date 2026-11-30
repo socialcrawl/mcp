@@ -6,7 +6,15 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.5.0] - 2026-11-29
 
-Re-synced with the backend registry (UPGRADE-LOG API-231 to API-427, registry `b494c2fa77a4`, deployed 29/11/2026 and 30/11/2026 in `10b7b0703`, `49ce3219a`, `ceb7610e2`, `d46858346`, `c9af7c8a8` and `6c72625a0`): 95 platforms / 802 → **820 endpoints**.
+Re-synced with the backend registry (UPGRADE-LOG API-231 to API-437, registry `7ae238a672d1`, deployed 29/11/2026 and 30/11/2026 in `10b7b0703`, `49ce3219a`, `ceb7610e2`, `d46858346`, `c9af7c8a8`, `6c72625a0` and `e86e92d2d`): 95 platforms / 802 → **820 endpoints**.
+
+### Added (data completeness batch 4, API-428 to API-437)
+
+No new endpoints and no price change.
+
+- **New params.** `tiktok/location/posts` takes `query`, a place name, in place of `location_id` (one of them; the place it chose is named in `_warnings`, and no match is a free 400). `instagram/stories` takes `include=branded` (the paid-partnership flag, sponsor tags and AI label on every story, at the same 5 credits). `linkedin/search/posts` takes `author_company_ids` (posts by people who currently work at those companies) and `author_industry` (posts by people in those industries), up to 10 values each.
+- **Field changes.** On the Instagram feed lanes, `post.ext.sponsor_tags` is null, not `[]`, on a paid partnership that lists no partner accounts. `linkedin/post/reposts` `post.ext.is_repost_quote` is null on every row, and the reposts and reposters lanes carry `data.total` from the backup source too.
+- **Which fields read live.** A field's live flag in the output contracts now follows its most recent measurement, so 32 fields on 15 endpoints (for example `twitter/profile` `author.ext.bio_link`, `linkedin/profile` `author.ext.is_open_to_work`) read live, and a few that a recent measurement found empty no longer do.
 
 ### Added (data completeness batch 3, API-363 to API-427)
 
@@ -60,7 +68,7 @@ No new endpoints and no price rises; every change is additive. The fields reach 
 - **Three more samples are held back.** The `twitter/list/followers`, `community/members` and `community/moderators` captures carry real account handles the gate flags, so those three ship without a sample, beside the 15 above (18 in all; 659 ship).
 - Docs counts: 820 endpoints (537 ladder, 77 flat of which 29 free, 206 metered).
 
-Upgrade-log cursor: API-427 (open: API-027 held, API-063 decide, API-074 held). Registry fingerprint `b494c2fa77a49d62a86cc4530f576832b4135da0ca1a920937ffc7eaf51f0581`.
+Upgrade-log cursor: API-437 (open: API-027 held, API-063 decide, API-074 held). Registry fingerprint `7ae238a672d167c1d9b41e01b19992ac5e988b23433fe43ee17d4ec209af9fa4`.
 
 ### Added (store listings)
 

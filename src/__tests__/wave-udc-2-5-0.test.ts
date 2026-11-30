@@ -23,8 +23,8 @@ const opt = (e: Endpoint, name: string) => e.optionalParams.find((o) => o.name =
 const fields = (p: string, r: string) => (outputsFor(ep(p, r))?.fields ?? []).map((f) => f.path);
 
 describe("UDC wave: catalogue", () => {
-  it("is built from the deployed registry b494c2fa77a4 (batches 2 and 3 on top of 3a2e32234cbe): 820 endpoints", () => {
-    expect(REGISTRY_FINGERPRINT.slice(0, 12)).toBe("b494c2fa77a4");
+  it("is built from the deployed registry 7ae238a672d1 (batches 2 to 4 on top of 3a2e32234cbe): 820 endpoints", () => {
+    expect(REGISTRY_FINGERPRINT.slice(0, 12)).toBe("7ae238a672d1");
     expect(REGISTRY_STATS.totalEndpoints).toBe(820);
     expect(ENDPOINTS).toHaveLength(820);
   });
