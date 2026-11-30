@@ -1,5 +1,5 @@
 import { ENDPOINTS, findEndpoint } from "./data/endpoints.js";
-import { FEED_PATH_ALIASES, PLATFORM_ALIASES } from "./param-aliases.js";
+import { FEED_PATH_ALIASES, PLATFORM_ALIASES, REVIEWED_ENDPOINT_ALIASES } from "./param-aliases.js";
 import type { Endpoint } from "./types.js";
 
 /**
@@ -11,7 +11,7 @@ export function resolveEndpoint(
   platform: string,
   resource: string,
   method: string | undefined,
-): { endpoint: Endpoint; pathValues: Record<string, string>; aliasOf?: string } | undefined {
+): { endpoint: Endpoint; pathValues: Record<string, string>; aliasOf?: string; reviewed?: boolean } | undefined {
   const sent = `${platform}/${resource}`;
   const plain = resolveDirect(platform, resource, method);
   if (plain) return plain;
@@ -23,6 +23,14 @@ export function resolveEndpoint(
     const slash = target.indexOf("/");
     const hit = resolveDirect(target.slice(0, slash), target.slice(slash + 1), method);
     if (hit) return { ...hit, aliasOf: sent };
+  }
+  // API-369 (UDC-95): a hand-reviewed guessed path is served by its target,
+  // billed at the target's price (the API's order: feed alias, then this).
+  const reviewed = REVIEWED_ENDPOINT_ALIASES[`${canonicalPlatform}/${resource.toLowerCase().replace(/\/+$/, "")}`];
+  if (reviewed) {
+    const slash = reviewed.indexOf("/");
+    const hit = resolveDirect(reviewed.slice(0, slash), reviewed.slice(slash + 1), method);
+    if (hit) return { ...hit, aliasOf: sent, reviewed: true };
   }
   if (canonicalPlatform !== platform) {
     const hit = resolveDirect(canonicalPlatform, resource, method);

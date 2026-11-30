@@ -6,6 +6,7 @@ import {
   explainLevers,
 } from "./judgments.js";
 import type { Endpoint, Pricing } from "./types.js";
+import { valuePagePrices } from "./value-prices.js";
 
 /**
  * Shared credit-pricing formatting.
@@ -79,6 +80,8 @@ export function priceDrivingParams(e: Endpoint): string[] {
   for (const lever of ["max_pages", "seen", "scan_pages", "pages"]) {
     if (declared.has(lever)) fromLanes.add(lever);
   }
+  // A value that sets the page price (UDC-13: sort=likes) makes its param a driver.
+  for (const v of valuePagePrices(e)) fromLanes.add(v.param);
   const rule = e.pricing.description;
   if (!rule) return [...fromLanes];
   const haystack = rule.toLowerCase();

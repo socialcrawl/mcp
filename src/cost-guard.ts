@@ -5,6 +5,7 @@ import { priceDrivingParams } from "./pricing.js";
 import { joinsCeiling, laneMaxCredits, quoteHydration } from "./hydration.js";
 import { judgmentHoldMax, quoteJudgments } from "./judgments.js";
 import { confirmThreshold } from "./session-spend.js";
+import { valueAndAddOnCeiling, valueAndAddOnCredits } from "./value-prices.js";
 import type { Endpoint } from "./types.js";
 
 /**
@@ -77,7 +78,8 @@ function pagesCredits(e: Endpoint, params: Record<string, unknown>): number {
 
 /**
  * Whether a metered band is fully explained by the page, its `include=` joins,
- * its metered judgments and its `pages` lever — then local arithmetic is exact.
+ * its metered judgments, its `pages` lever, and the value prices and include
+ * add-ons its text states (`value-prices.ts`) — then local arithmetic is exact.
  * Any other meter (per-row `limit`, page walks the rule describes) is not.
  */
 export function bandExplained(e: Endpoint): boolean {
@@ -88,6 +90,7 @@ export function bandExplained(e: Endpoint): boolean {
     e.pricing.cost +
     (lever ? (lever.max - 1) * lever.step : 0) +
     joinsCeiling(e) +
+    valueAndAddOnCeiling(e) +
     (labels && (labels.metered.length > 0 || labels.free.includes("intent")) ? judgmentHoldMax(e) : 0) +
     (e.judgments?.relevance ? judgmentHoldMax(e) : 0);
   return e.pricing.maxCost <= explained;
@@ -115,6 +118,9 @@ export function localQuote(endpoint: Endpoint, params: Record<string, unknown>):
   }
   if (endpoint.judgments) hold += quoteJudgments(endpoint, params).held;
   hold += pagesCredits(endpoint, params);
+  // A value that sets the page price (sort=likes) and a fixed include add-on
+  // (include=segments, description, stats), as the rule states them.
+  hold += valueAndAddOnCredits(endpoint, params);
   // A band that is nothing but the page, its joins and its judgments is
   // quoted exactly above; only a band that meters on something else is
   // budgeted at its ceiling — less the joins this call does not turn on.

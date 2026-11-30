@@ -23,10 +23,10 @@ const opt = (e: Endpoint, name: string) => e.optionalParams.find((o) => o.name =
 const fields = (p: string, r: string) => (outputsFor(ep(p, r))?.fields ?? []).map((f) => f.path);
 
 describe("UDC wave: catalogue", () => {
-  it("is built from the deployed registry 01d183555365 (batch 2 on top of 3a2e32234cbe): 806 endpoints", () => {
-    expect(REGISTRY_FINGERPRINT.slice(0, 12)).toBe("01d183555365");
-    expect(REGISTRY_STATS.totalEndpoints).toBe(806);
-    expect(ENDPOINTS).toHaveLength(806);
+  it("is built from the deployed registry b494c2fa77a4 (batches 2 and 3 on top of 3a2e32234cbe): 820 endpoints", () => {
+    expect(REGISTRY_FINGERPRINT.slice(0, 12)).toBe("b494c2fa77a4");
+    expect(REGISTRY_STATS.totalEndpoints).toBe(820);
+    expect(ENDPOINTS).toHaveLength(820);
   });
 });
 
@@ -127,18 +127,18 @@ describe("UDC wave: new leaves on X, Reddit, TikTok, YouTube and LinkedIn", () =
     }
   });
 
-  it("Reddit post lanes: locked, archived, award_count, crosspost_count, edited_at, share_count", () => {
+  it("Reddit post lanes: edited_at and share_count", () => {
     for (const r of ["subreddit", "post"]) {
-      expect(fields("reddit", r), r).toEqual(
-        expect.arrayContaining([
-          "post.ext.locked",
-          "post.ext.archived",
-          "post.ext.award_count",
-          "post.ext.crosspost_count",
-          "post.ext.edited_at",
-          "post.ext.share_count",
-        ]),
-      );
+      expect(fields("reddit", r), r).toEqual(expect.arrayContaining(["post.ext.edited_at", "post.ext.share_count"]));
+    }
+  });
+
+  it("API-323 scope (corrected 29/11): locked, archived, award_count and crosspost_count are nullable wherever published, since on subreddit, post and profile/posts only a backup reports them", () => {
+    const leaves = ["locked", "archived", "award_count", "crosspost_count"].flatMap((k) => [`post.ext.${k}`, `comment.ext.${k}`]);
+    for (const e of ENDPOINTS.filter((x) => x.platform === "reddit")) {
+      for (const f of outputsFor(e)?.fields ?? []) {
+        if (leaves.includes(f.path)) expect(f.nullable, `${e.resource} ${f.path}`).toBe(true);
+      }
     }
   });
 

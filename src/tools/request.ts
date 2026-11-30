@@ -284,7 +284,10 @@ async function runRequest(
   let aliasNote: string | undefined;
   {
     const alias = resolveEndpoint(input.platform, input.resource, input.method);
-    if (alias?.aliasOf) {
+    if (alias?.aliasOf && alias.reviewed) {
+      aliasNote = `**Note:** \`${alias.aliasOf}\` is served as \`${alias.endpoint.platform}/${alias.endpoint.resource}\` and billed at that endpoint's price; call that path directly next time.`;
+      input = { ...input, platform: alias.endpoint.platform, resource: alias.endpoint.resource };
+    } else if (alias?.aliasOf) {
       aliasNote = `**Note:** \`${alias.aliasOf}\` is served as \`${alias.endpoint.platform}/${alias.endpoint.resource}\`, this platform's name for it — call that path directly next time.`;
       input = { ...input, platform: alias.endpoint.platform, resource: alias.endpoint.resource };
     }

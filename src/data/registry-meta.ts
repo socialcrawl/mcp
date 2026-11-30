@@ -11,22 +11,22 @@
  * same fingerprint accept exactly the same calls; the freshness check compares
  * it with the live API's.
  */
-export const REGISTRY_FINGERPRINT = "01d183555365d90ac888db7272b9cddea9c7af8a525532b70e2762b80a78f23a";
+export const REGISTRY_FINGERPRINT = "b494c2fa77a49d62a86cc4530f576832b4135da0ca1a920937ffc7eaf51f0581";
 
 /** Live platform / endpoint / tier counts from the backend registry. */
 export const REGISTRY_STATS = {
-  "totalEndpoints": 806,
+  "totalEndpoints": 820,
   "totalPlatforms": 95,
   "socialPlatforms": 35,
   "universalSearchPlatforms": 18,
   "universalSearchSources": 23,
-  "standardEndpoints": 489,
+  "standardEndpoints": 503,
   "advancedEndpoints": 271,
   "premiumEndpoints": 46,
-  "standardLadder": 327,
+  "standardLadder": 331,
   "advancedLadder": 183,
-  "premiumLadder": 25,
-  "customCount": 271
+  "premiumLadder": 23,
+  "customCount": 283
 } as const;
 
 /** The credit-tier ladder. Endpoints may override it flat or meter per query. */

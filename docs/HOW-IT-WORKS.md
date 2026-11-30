@@ -78,7 +78,7 @@ src/
 │   └── request.ts        # Pre-flight validation + API call execution (GET + POST batch), shaping, cost guard
 ├── data/                 # ALL GENERATED — see scripts/generate-data.ts
 │   ├── platforms.ts      # 95 platforms with metadata, social flag, and category
-│   ├── endpoints.ts      # 806 endpoints — params with bounds/couplings/CSV limits, the full
+│   ├── endpoints.ts      # 820 endpoints — params with bounds/couplings/CSV limits, the full
 │   │                     #   pricing model, pagination, cache, delivery mode, upstream sources
 │   ├── registry-meta.ts  # REGISTRY_FINGERPRINT, REGISTRY_STATS, CREDIT_LADDER, CACHE_TTLS
 │   ├── docs-handwritten.ts # Cross-cutting contract topics (auth, credits, errors, paging, …)
@@ -106,7 +106,7 @@ Each tool is registered using the MCP SDK's `server.registerTool()` API with:
 
 ### Tool Design Philosophy
 
-The MCP exposes 7 workflow-oriented tools rather than 806 endpoint-specific tools. This mirrors SocialCrawl's core value proposition: **one API, every platform.** The agent doesn't need to know hundreds of tool names — it discovers what's available and makes calls through a single, unified interface. (The surfaces that don't fit a stateless GET — the scheduled `monitors` wrapper, the stateful `web` platform, the `cohorts` audience-filtered search, Prism background jobs, discover runs, universal-search runs and watches, creator-search runs, review history and the events feed — share one action-based tool, `socialcrawl_manage`.)
+The MCP exposes 7 workflow-oriented tools rather than 820 endpoint-specific tools. This mirrors SocialCrawl's core value proposition: **one API, every platform.** The agent doesn't need to know hundreds of tool names — it discovers what's available and makes calls through a single, unified interface. (The surfaces that don't fit a stateless GET — the scheduled `monitors` wrapper, the stateful `web` platform, the `cohorts` audience-filtered search, Prism background jobs, discover runs, universal-search runs and watches, creator-search runs, review history and the events feed — share one action-based tool, `socialcrawl_manage`.)
 
 The typical agent workflow is:
 
@@ -313,7 +313,7 @@ Every successful `socialcrawl_request` call returns the same top-level shape, re
 }
 ```
 
-The envelope is stable across all 806 endpoints — only the shape of `data` varies. The inner `data` payload is typed per **archetype** (`Author`, `Post`, `PostList`, `CommentList`, `SearchResults`, etc.), so an agent that has learned what a `Post` looks like for TikTok can read an Instagram `Post` with the same mental model. The `cached` flag indicates whether the response came from SocialCrawl's upstream cache, and `credits_used` / `credits_remaining` let the agent track the balance after every call without a separate billing lookup.
+The envelope is stable across all 820 endpoints — only the shape of `data` varies. The inner `data` payload is typed per **archetype** (`Author`, `Post`, `PostList`, `CommentList`, `SearchResults`, etc.), so an agent that has learned what a `Post` looks like for TikTok can read an Instagram `Post` with the same mental model. The `cached` flag indicates whether the response came from SocialCrawl's upstream cache, and `credits_used` / `credits_remaining` let the agent track the balance after every call without a separate billing lookup.
 
 ### Response Truncation
 
@@ -397,7 +397,7 @@ Around 690 tests across 31 suites (`npm test`). The main ones:
 
 | Suite | Tests | What it verifies |
 |-------|-------|------------------|
-| Data integrity | 63 | All 95 platforms present, 806 endpoints valid, totals match `REGISTRY_STATS`, pricing models coherent (ladder endpoints charge their tier rate; every metered endpoint quotes a band or a rule), integer bounds sane, param couplings and CSV constraints only name declared params, every doc topic exists, no duplicates, counts match |
+| Data integrity | 63 | All 95 platforms present, 820 endpoints valid, totals match `REGISTRY_STATS`, pricing models coherent (ladder endpoints charge their tier rate; every metered endpoint quotes a band or a rule), integer bounds sane, param couplings and CSV constraints only name declared params, every doc topic exists, no duplicates, counts match |
 | Pricing | 24 | Band-not-base quoting, authored rule vs band fallback, price-driving params, the five `socialcrawl_pricing` actions, budget filters judged by the metered ceiling |
 | Local validation + search | 23 | Enum, range, coupling, and CSV rejections without touching the network; cross-platform endpoint search; method/budget filters; full parameter-contract output |
 | Web + method-aware request | 21 | `socialcrawl_web` action routing, path-id validation, GET-query vs POST-body split, `in:query` routing, JSON-array coercion, web→tool redirect, the free `job_errors` / `crawl_preview` actions, metered rule in the header |

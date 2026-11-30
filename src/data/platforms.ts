@@ -18,7 +18,7 @@ export const PLATFORMS: Platform[] = [
   {
     slug: "tiktok",
     name: "TikTok",
-    endpointCount: 38,
+    endpointCount: 39,
     social: true,
     category: "major",
     description:
@@ -27,7 +27,7 @@ export const PLATFORMS: Platform[] = [
   {
     slug: "instagram",
     name: "Instagram",
-    endpointCount: 44,
+    endpointCount: 46,
     social: true,
     category: "major",
     description:
@@ -45,7 +45,7 @@ export const PLATFORMS: Platform[] = [
   {
     slug: "twitter",
     name: "Twitter/X",
-    endpointCount: 20,
+    endpointCount: 28,
     social: true,
     category: "major",
     description:
@@ -63,7 +63,7 @@ export const PLATFORMS: Platform[] = [
   {
     slug: "facebook",
     name: "Facebook",
-    endpointCount: 33,
+    endpointCount: 34,
     social: true,
     category: "major",
     description:
@@ -72,7 +72,7 @@ export const PLATFORMS: Platform[] = [
   {
     slug: "reddit",
     name: "Reddit",
-    endpointCount: 14,
+    endpointCount: 16,
     social: true,
     category: "major",
     description:

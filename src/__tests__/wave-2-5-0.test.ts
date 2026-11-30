@@ -26,7 +26,7 @@ const optional = (e: Endpoint) => e.optionalParams.map((o) => o.name);
 const opt = (e: Endpoint, name: string) => e.optionalParams.find((o) => o.name === name);
 
 describe("2.5.0 catalogue: counts and fingerprint", () => {
-  // The fingerprint and the endpoint count moved with the UDC wave (806,
+  // The fingerprint and the endpoint count moved with the UDC wave (806 then 820,
   // 3a2e32234cbe): pinned in wave-udc-2-5-0.test.ts.
   it("keeps 95 platforms", () => {
     expect(REGISTRY_FINGERPRINT).toMatch(/^[0-9a-f]{64}$/);

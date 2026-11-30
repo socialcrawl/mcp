@@ -113,6 +113,22 @@ export const FEED_PATH_ALIASES: Readonly<Record<string, string>> = {
   "twitter/users/tweets": "twitter/user/tweets",
 };
 
+/**
+ * The API's hand-reviewed aliases (API-369, UDC-95, deployed 30/11/2026;
+ * `router/endpoint-aliases.ts` REVIEWED_ENDPOINT_ALIASES): paths callers guess,
+ * served by the target at the target's price with a `_warnings` line, where
+ * they were a 404. Keys are matched after `x` becomes `twitter`.
+ */
+export const REVIEWED_ENDPOINT_ALIASES: Readonly<Record<string, string>> = {
+  "instagram/posts": "instagram/profile/posts",
+  "instagram/hashtag/posts": "instagram/search/hashtag",
+  "facebook/search": "facebook/search/posts",
+  "linkedin/search": "linkedin/search/posts",
+  "twitter/search": "twitter/search/tweets",
+  "trustpilot/business/reviews": "trustpilot/reviews",
+  "tiktok/video": "tiktok/post",
+};
+
 /** `x` is the API's other name for `twitter`. */
 export const PLATFORM_ALIASES: Readonly<Record<string, string>> = { x: "twitter" };
 

@@ -131,6 +131,7 @@ export const TOOL_TITLES: Record<string, string> = {
   get_tiktok_ads_top: "TikTok top ads board",
   search_instagram_reels: "Search Instagram posts by keyword",
   search_instagram_hashtag: "Get an Instagram hashtag feed",
+  search_instagram_hashtags: "Search Instagram hashtags with post counts",
   get_instagram_profile_reels_full: "Instagram reels with full engagement",
   get_instagram_profile_posts_full: "Instagram posts with full engagement",
   get_youtube_channel_about: "Get a YouTube channel's contact email and country",
