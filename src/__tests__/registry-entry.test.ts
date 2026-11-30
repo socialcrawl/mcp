@@ -70,3 +70,68 @@ describe("MCP Registry entry (A12)", () => {
     }
   });
 });
+
+/**
+ * Run 46430543239 (30/11/2026) published 2.5.0 to npm, then its Registry step
+ * failed 400 because npm did not serve 2.5.0 yet. Every step was gated on
+ * "this version is not on npm", so a re-run skipped the Registry too and the
+ * entry was left for a hand publish. The Registry is now checked on its own.
+ */
+describe("release workflow: the Registry half runs on its own", () => {
+  const stepNames = [...workflow.matchAll(/^ {6}- name: (.+)$/gm)].map((m) => m[1]!.trim());
+  const step = (name: string): string => {
+    const start = workflow.indexOf(`- name: ${name}\n`);
+    expect(start, name).toBeGreaterThan(-1);
+    const next = workflow.indexOf("\n      - ", start + 1);
+    return workflow.slice(start, next === -1 ? undefined : next);
+  };
+  const condition = (name: string): string => step(name).split("\n").find((l) => l.trim().startsWith("if:")) ?? "";
+
+  it("asks the Registry whether this name and version exist, whatever npm has", () => {
+    const check = step("Check the MCP Registry");
+    expect(check).toMatch(/id: registry/);
+    expect(condition("Check the MCP Registry")).toBe("");
+    expect(check).toMatch(/https:\/\/registry\.modelcontextprotocol\.io\/v0\/servers\/\$\w+\/versions\/\$VERSION/);
+    expect(check).toMatch(/encodeURIComponent/);
+  });
+
+  it("publishes on a 404, skips on a 200, and stops on any other answer instead of guessing", () => {
+    const check = step("Check the MCP Registry");
+    expect(check).toMatch(/200\)[^\n]*publish=false/);
+    expect(check).toMatch(/404\)[^\n]*publish=true/);
+    expect(check).toMatch(/\*\)[\s\S]*exit 1/);
+  });
+
+  it("still skips a name outside the repository owner's namespace before asking", () => {
+    const check = step("Check the MCP Registry");
+    expect(check.indexOf("io.github.${{ github.repository_owner }}/")).toBeLessThan(check.indexOf("registry.modelcontextprotocol.io"));
+  });
+
+  it("waits for npm to serve the version before the Registry publish, which checks the package", () => {
+    const wait = step("Wait for npm to serve this version");
+    expect(condition("Wait for npm to serve this version")).toMatch(/steps\.registry\.outputs\.publish == 'true'/);
+    expect(wait).toMatch(/npm view "\$NAME@\$VERSION" version/);
+    expect(wait).toMatch(/sleep \d+/);
+    expect(wait).toMatch(/exit 1/);
+    const at = (n: string) => stepNames.indexOf(n);
+    expect(at("Publish to npm")).toBeLessThan(at("Wait for npm to serve this version"));
+    expect(at("Wait for npm to serve this version")).toBeLessThan(at("Publish to MCP Registry"));
+  });
+
+  it("gates the Registry steps on the Registry check alone, and the npm steps on the npm check", () => {
+    for (const n of ["Install mcp-publisher", "Authenticate to MCP Registry", "Publish to MCP Registry"]) {
+      expect(condition(n), n).not.toMatch(/steps\.check\./);
+    }
+    for (const n of ["Install dependencies", "Run tests", "Build", "Publish to npm"]) {
+      expect(condition(n), n).toMatch(/steps\.check\.outputs\.publish == 'true'/);
+    }
+  });
+
+  it("reads the Registry version from server.json, which must match package.json", () => {
+    const pkgVersion = (JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version: string }).version;
+    const serverJson = JSON.parse(readFileSync(new URL("../../server.json", import.meta.url), "utf8")) as { version: string; packages: Array<{ version: string }> };
+    expect(serverJson.version).toBe(pkgVersion);
+    expect(serverJson.packages[0]!.version).toBe(pkgVersion);
+    expect(step("Check the MCP Registry")).toMatch(/require\('\.\/server\.json'\)\.version/);
+  });
+});

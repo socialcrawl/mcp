@@ -62,6 +62,40 @@ jobs:
             echo "$NAME@$VERSION is new — publishing."
           fi
 
+      # The Registry is checked on its own, not only when npm gets a new
+      # version. Run 46430543239 (30/11/2026) published 2.5.0 to npm and then
+      # failed at the Registry because npm did not serve 2.5.0 yet; with every
+      # step gated on "not on npm", a re-run skipped the Registry as well. Now
+      # a re-run (or any later push) publishes whatever the Registry lacks.
+      #
+      # GitHub's OIDC sign-in can publish only names under
+      # io.github.<this repository's owner>/. The entry is
+      # io.github.socialcrawl/socialcrawl (owner's decision, 30/11/2026; the
+      # old io.github.RidioDevelopment/socialcrawl entry predates the move to
+      # github.com/socialcrawl/mcp). A name outside that namespace is published
+      # by hand with `mcp-publisher login github`, so skip it here.
+      - name: Check the MCP Registry
+        id: registry
+        run: |
+          NAME=$(node -p "require('./server.json').name")
+          VERSION=$(node -p "require('./server.json').version")
+          case "$NAME" in
+            "io.github.${{ github.repository_owner }}/"*) ;;
+            *)
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+              echo "Registry name $NAME is outside io.github.${{ github.repository_owner }}/, which this workflow can publish; publish it by hand." >> "$GITHUB_STEP_SUMMARY"
+              exit 0 ;;
+          esac
+          ENCODED=$(node -p "encodeURIComponent(process.argv[1])" "$NAME")
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' "https://registry.modelcontextprotocol.io/v0/servers/$ENCODED/versions/$VERSION")
+          case "$CODE" in
+            200) echo "publish=false" >> "$GITHUB_OUTPUT"; echo "$NAME@$VERSION is already in the MCP Registry." ;;
+            404) echo "publish=true" >> "$GITHUB_OUTPUT"; echo "$NAME@$VERSION is not in the MCP Registry yet; publishing." ;;
+            *)
+              echo "The MCP Registry answered $CODE for $NAME@$VERSION; stopping instead of guessing." >&2
+              exit 1 ;;
+          esac
+
       - name: Install dependencies
         if: steps.check.outputs.publish == 'true'
         run: npm ci
@@ -80,26 +114,23 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
-      # GitHub's OIDC sign-in to the Registry can publish only names under
-      # io.github.<this repository's owner>/. The entry is
-      # io.github.socialcrawl/socialcrawl (owner's decision, 30/11/2026; the
-      # old io.github.RidioDevelopment/socialcrawl entry predates the move to
-      # github.com/socialcrawl/mcp), so this runs on every release. A name
-      # outside that namespace is published by hand with
-      # `mcp-publisher login github`; skip it here instead of failing red
-      # after npm has already published.
-      - name: Check the Registry name
-        id: registry
-        if: steps.check.outputs.publish == 'true'
+      # The Registry checks that the npm package exists and that its mcpName
+      # matches, and npm can take minutes to serve a version it has just
+      # accepted (the cause of run 46430543239's 400). Wait for it.
+      - name: Wait for npm to serve this version
+        if: steps.registry.outputs.publish == 'true'
         run: |
-          NAME=$(node -p "require('./server.json').name")
-          case "$NAME" in
-            "io.github.${{ github.repository_owner }}/"*)
-              echo "publish=true" >> "$GITHUB_OUTPUT" ;;
-            *)
-              echo "publish=false" >> "$GITHUB_OUTPUT"
-              echo "Registry name $NAME is outside io.github.${{ github.repository_owner }}/, which this workflow can publish; publish it by hand." >> "$GITHUB_STEP_SUMMARY" ;;
-          esac
+          NAME=$(node -p "require('./package.json').name")
+          VERSION=$(node -p "require('./server.json').version")
+          for i in $(seq 1 30); do
+            if npm view "$NAME@$VERSION" version >/dev/null 2>&1; then
+              echo "npm serves $NAME@$VERSION."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "npm did not serve $NAME@$VERSION within 5 minutes; re-run this workflow to publish the Registry entry." >&2
+          exit 1
 
       - name: Install mcp-publisher
         if: steps.registry.outputs.publish == 'true'
@@ -116,12 +147,14 @@ jobs:
 
       - name: Summary
         run: |
+          VERSION="${{ steps.check.outputs.version }}"
           if [ "${{ steps.check.outputs.publish }}" = "true" ]; then
-            if [ "${{ steps.registry.outputs.publish }}" = "true" ]; then
-              echo "Published ${{ steps.check.outputs.version }} to npm and the MCP Registry." >> "$GITHUB_STEP_SUMMARY"
-            else
-              echo "Published ${{ steps.check.outputs.version }} to npm; the MCP Registry entry still needs a manual publish." >> "$GITHUB_STEP_SUMMARY"
-            fi
+            echo "Published $VERSION to npm." >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "Version ${{ steps.check.outputs.version }} already published — no action." >> "$GITHUB_STEP_SUMMARY"
+            echo "npm already had $VERSION." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "${{ steps.registry.outputs.publish }}" = "true" ]; then
+            echo "Published $VERSION to the MCP Registry." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "The MCP Registry needed nothing from this run." >> "$GITHUB_STEP_SUMMARY"
           fi
