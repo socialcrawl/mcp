@@ -23,10 +23,10 @@ const opt = (e: Endpoint, name: string) => e.optionalParams.find((o) => o.name =
 const fields = (p: string, r: string) => (outputsFor(ep(p, r))?.fields ?? []).map((f) => f.path);
 
 describe("UDC wave: catalogue", () => {
-  it("is built from the deployed registry 7ae238a672d1 (batches 2 to 4 on top of 3a2e32234cbe): 820 endpoints", () => {
-    expect(REGISTRY_FINGERPRINT.slice(0, 12)).toBe("7ae238a672d1");
-    expect(REGISTRY_STATS.totalEndpoints).toBe(820);
-    expect(ENDPOINTS).toHaveLength(820);
+  it("is built from the deployed registry b7e3f9d86959 (batches 2 to 6 and the brand-report wave on top of 3a2e32234cbe): 827 endpoints", () => {
+    expect(REGISTRY_FINGERPRINT.slice(0, 12)).toBe("b7e3f9d86959");
+    expect(REGISTRY_STATS.totalEndpoints).toBe(827);
+    expect(ENDPOINTS).toHaveLength(827);
   });
 });
 
@@ -159,9 +159,9 @@ describe("UDC wave: new leaves on X, Reddit, TikTok, YouTube and LinkedIn", () =
 });
 
 describe("UDC wave: own-route budgets reach the client timeout", () => {
-  it("carries route_budget_ms from the dump on the 18 routes that declare one", () => {
+  it("carries route_budget_ms from the dump on the 19 routes that declare one", () => {
     const withBudget = ENDPOINTS.filter((e) => typeof e.route_budget_ms === "number");
-    expect(withBudget).toHaveLength(18);
+    expect(withBudget).toHaveLength(19);
     expect(ep("youtube", "channel/about").route_budget_ms).toBe(270_000);
     expect(ep("threads", "search").route_budget_ms).toBe(100_000);
   });

@@ -1,3 +1,4 @@
+import { findEndpoint } from "./data/endpoints.js";
 import type { Endpoint } from "./types.js";
 
 /**
@@ -16,6 +17,16 @@ import type { Endpoint } from "./types.js";
  *
  * `bandExplained` counts both, so a band they complete is quoted exactly; a
  * band they do not complete still falls back to its ceiling.
+ *
+ * Two more meters, from the same wording (API-447, API-450, API-451):
+ *
+ * - A per-row meter on `limit` (`facebook/post/comments/full` "holds
+ *   `ceil(limit / 4)` (at least 3)", the TikTok Shop affiliate lanes "holds
+ *   limit x 107"): the call holds that from the limit sent, or from the
+ *   limit's stated default, in place of the page price.
+ * - A per-handle hold on a batch (`prism/profiles` `include: "insights"` "holds
+ *   36 credits a handle"): the sum of each handle's own platform price, and the
+ *   hold for the handles on a platform that carries insights.
  */
 
 const sentences = (text: string | undefined): string[] => (text ?? "").split(/(?<=\.)\s+/).filter(Boolean);
@@ -64,6 +75,85 @@ export function includeAddOns(e: Endpoint): IncludeAddOn[] {
     else if (held && s.startsWith(`include=${token} `)) out.push({ token, credits: Math.max(0, Number(held[1]) - e.pricing.cost) });
   }
   return out;
+}
+
+export interface RowMeter {
+  /** Credits held for this `limit` (the limit's own default when none is sent). */
+  hold(limit: unknown): number;
+  /** What the largest allowed `limit` holds; undefined when the limit has no maximum. */
+  ceiling: number | undefined;
+}
+
+/**
+ * A metered band whose rule says what a `limit` holds: "holds `ceil(limit / 4)`
+ * (at least 3)" or "holds limit x 107". The default limit is the one in the
+ * `limit` param's own text ("Default 300").
+ */
+export function rowMeter(e: Endpoint): RowMeter | undefined {
+  const rule = e.pricing.description;
+  const limit = e.optionalParams.find((o) => o.name === "limit");
+  if (e.pricing.model !== "metered" || !rule || !limit) return undefined;
+  const dflt = /\bDefault (\d[\d,]*)/.exec(limit.description ?? "");
+  if (!dflt) return undefined;
+  const fallback = Number(dflt[1]!.replace(/,/g, ""));
+  const rows = /\bholds `?ceil\(limit \/ (\d+)\)`?(?: \(at least (\d+)\))?/.exec(rule);
+  const each = /\bholds `?limit x (\d+)`?/.exec(rule);
+  let price: ((n: number) => number) | undefined;
+  if (rows) {
+    const per = Number(rows[1]);
+    const floor = rows[2] ? Number(rows[2]) : 0;
+    price = (n) => Math.max(floor, Math.ceil(n / per));
+  } else if (each) {
+    const per = Number(each[1]);
+    price = (n) => n * per;
+  }
+  if (!price) return undefined;
+  const priced = price;
+  const max = limit.maximum;
+  const clamp = (n: number): number => (max !== undefined ? Math.min(n, max) : n);
+  return {
+    hold(raw) {
+      const n = Number(raw);
+      return priced(clamp(raw !== undefined && raw !== null && raw !== "" && Number.isFinite(n) && n >= 1 ? Math.floor(n) : fallback));
+    },
+    ceiling: max !== undefined ? priced(max) : undefined,
+  };
+}
+
+const INSIGHTS_RULE = /include: "insights" \(([^)]*?) handles only\)[^]*?holds (\d+) credits a handle/;
+const PROFILE_RESOURCES = ["profile", "channel"];
+
+/**
+ * The exact hold of a batch whose rule prices each handle on its own platform
+ * (`prism/profiles`): each handle's profile price, and the insights hold on
+ * the platforms that carry insights when `include` has it. Undefined when the
+ * call joins posts or comments (their pages are the band's ceiling), or a
+ * handle's platform has no profile price here.
+ */
+export function perHandleHold(e: Endpoint, params: Record<string, unknown>): number | undefined {
+  const rule = e.pricing.description;
+  const items = params.items;
+  if (e.pricing.model !== "metered" || !rule || !Array.isArray(items) || items.length === 0) return undefined;
+  const meter = INSIGHTS_RULE.exec(rule);
+  if (!meter) return undefined;
+  const carriers = new Set(meter[1]!.split(/,|\band\b/).map((t) => t.trim().toLowerCase()).filter(Boolean));
+  const insightsHold = Number(meter[2]);
+  for (const name of ["posts_limit", "comments_top_posts", "comments_per_post", "comments_select_by"]) {
+    if (params[name] !== undefined && params[name] !== null && params[name] !== "") return undefined;
+  }
+  const asked = (typeof params.include === "string" ? params.include : "")
+    .split(",")
+    .map((t) => t.trim().toLowerCase())
+    .filter(Boolean);
+  if (asked.some((t) => t !== "insights" && t !== "about")) return undefined;
+  let total = 0;
+  for (const item of items) {
+    const platform = typeof (item as { platform?: unknown })?.platform === "string" ? (item as { platform: string }).platform.toLowerCase() : "";
+    const profile = PROFILE_RESOURCES.map((r) => findEndpoint(platform, r, "GET")).find((x) => x !== undefined);
+    if (!profile) return undefined;
+    total += profile.pricing.cost + (asked.includes("insights") && carriers.has(platform) ? insightsHold : 0);
+  }
+  return total;
 }
 
 /** Credits the value-priced params and include add-ons of this call add to the page price. */

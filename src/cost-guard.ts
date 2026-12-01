@@ -5,7 +5,8 @@ import { priceDrivingParams } from "./pricing.js";
 import { joinsCeiling, laneMaxCredits, quoteHydration } from "./hydration.js";
 import { judgmentHoldMax, quoteJudgments } from "./judgments.js";
 import { confirmThreshold } from "./session-spend.js";
-import { valueAndAddOnCeiling, valueAndAddOnCredits } from "./value-prices.js";
+import { perHandleHold, rowMeter, valueAndAddOnCeiling, valueAndAddOnCredits } from "./value-prices.js";
+import { unitMeter } from "./unit-meters.js";
 import type { Endpoint } from "./types.js";
 
 /**
@@ -87,7 +88,7 @@ export function bandExplained(e: Endpoint): boolean {
   const labels = e.judgments?.labels;
   const lever = pagesLever(e);
   const explained =
-    e.pricing.cost +
+    (unitMeter(e)?.ceiling ?? rowMeter(e)?.ceiling ?? e.pricing.cost) +
     (lever ? (lever.max - 1) * lever.step : 0) +
     joinsCeiling(e) +
     valueAndAddOnCeiling(e) +
@@ -108,13 +109,37 @@ export function unaskedJoinCredits(e: Endpoint, include: string | undefined): nu
  * the band's ceiling when a param the pricing rule names is present (a
  * plain call stays at the page price). `max_pages` multiplies the lot.
  */
+/**
+ * What the call itself holds before joins, judgments, further pages and add-ons,
+ * when its rule meters it on something the params name: a batch priced per
+ * handle (prism/profiles), a per-row meter on `limit` (comments/full: ceil(limit
+ * / 4), at least 3; the affiliate lanes: limit x 107), or a unit price times
+ * the units named (Trends places, Naver segments, find-accounts platforms).
+ * `whole` means nothing else adds to it. Undefined: the page price.
+ */
+export function meteredBase(endpoint: Endpoint, params: Record<string, unknown>): { credits: number; basis: string; whole?: boolean } | undefined {
+  const byHandle = perHandleHold(endpoint, params);
+  if (byHandle !== undefined) return { credits: byHandle, basis: "each handle at its platform's price", whole: true };
+  const units = unitMeter(endpoint);
+  if (units) return units.hold(params);
+  const rows = rowMeter(endpoint);
+  if (rows) {
+    const credits = rows.hold(params.limit);
+    return { credits, basis: `metered on \`limit\` (${params.limit === undefined || params.limit === "" ? "its default" : String(params.limit)})` };
+  }
+  return undefined;
+}
+
 export function localQuote(endpoint: Endpoint, params: Record<string, unknown>): number {
   const p = endpoint.pricing;
-  let hold = p.cost;
+  const metered = meteredBase(endpoint, params);
+  if (metered?.whole) return metered.credits;
+  const base = metered ? metered.credits : p.cost;
+  let hold = base;
   const include = typeof params.include === "string" ? params.include : undefined;
   if ((endpoint.hydration?.length ?? 0) > 0) {
     const limit = Number(params.limit);
-    hold = quoteHydration(endpoint, include, Number.isFinite(limit) ? limit : undefined).held;
+    hold = quoteHydration(endpoint, include, Number.isFinite(limit) ? limit : undefined).held - p.cost + base;
   }
   if (endpoint.judgments) hold += quoteJudgments(endpoint, params).held;
   hold += pagesCredits(endpoint, params);

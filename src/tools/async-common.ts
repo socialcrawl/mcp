@@ -40,8 +40,8 @@ export interface RenderInput {
   idempotencyNote?: string;
   notes?: string[];
   response: string;
-  /** "jsonl" renders a non-JSON body in a jsonl fence. */
-  format?: "json" | "jsonl";
+  /** "jsonl" / "csv" render a non-JSON body in a jsonl / csv fence. */
+  format?: "json" | "jsonl" | "csv";
   /** Extra guidance appended to an error, keyed by a substring of it. */
   errorHints?: Record<string, string>;
   /** Built from the parsed success body. */
@@ -84,9 +84,15 @@ export function render(input: RenderInput): string {
     const extra = input.successNotes ? input.successNotes(parsed) : [];
     return `${[...lines, ...extra].join("\n")}\n\n\`\`\`json\n${JSON.stringify(parsed)}\n\`\`\``;
   } catch {
-    const fence = input.format === "jsonl" ? "jsonl" : "";
+    const fence = input.format === "jsonl" || input.format === "csv" ? input.format : "";
     return `${lines.join("\n")}\n\n\`\`\`${fence}\n${response.replace(/\n+$/, "")}\n\`\`\``;
   }
+}
+
+/** How a followed read renders: an export by its extension, anything else as JSON. */
+export function followFormat(path: string): "json" | "jsonl" | "csv" {
+  const bare = path.split("?")[0]!;
+  return bare.endsWith(".jsonl") ? "jsonl" : bare.endsWith(".csv") ? "csv" : "json";
 }
 
 /** `data` of a success envelope, or the body itself. */
@@ -107,12 +113,14 @@ const FOLLOWABLE: RegExp[] = [
   /^\/v1\/prism\/jobs$/,
   new RegExp(`^/v1/prism/jobs/bj_${ID}$`),
   /^\/v1\/prism\/discover\/runs$/,
-  new RegExp(`^/v1/prism/discover/runs/run_${ID}(/legs|/results\\.jsonl)?$`),
+  // API-455, API-460: the light status read and the CSV exports.
+  new RegExp(`^/v1/prism/discover/runs/run_${ID}(/legs|/results\\.jsonl|/status|/results\\.csv|/comments\\.csv)?$`),
   /^\/v1\/prism\/discover\/schedules$/,
   new RegExp(`^/v1/prism/discover/schedules/dsch_${ID}$`),
   // Universal search runs and watches; creator search runs (outside the registry).
   /^\/v1\/(search\/everywhere|prism\/creators)\/runs$/,
   new RegExp(`^/v1/(search/everywhere|prism/creators)/runs/run_${ID}(/legs|/results\\.jsonl)?$`),
+  new RegExp(`^/v1/prism/creators/runs/run_${ID}(/status|/results\\.csv|/comments\\.csv)$`),
   /^\/v1\/search\/everywhere\/watches$/,
   /^\/v1\/search\/everywhere\/watches\/[A-Za-z0-9_-]{1,80}$/,
   new RegExp(`^/v1/(trustpilot|tripadvisor|google/business|yelp/business)/reviews/history/job_${ID}$`),
@@ -131,6 +139,7 @@ const REFUSED: [RegExp, string][] = [
   ],
   [/^\/v1\/prism\/discover\/runs\/[^/]+\/resume$/, 'This is a resume_url (a POST). Use area "discover" action "run_resume" with the run id.'],
   [/^\/v1\/prism\/discover\/runs\/[^/]+\/more$/, 'This is a more_url (a POST that bills new searches). Use area "discover" action "run_more" with the run id.'],
+  [/^\/v1\/prism\/discover\/runs\/[^/]+\/comments$/, 'This is a comments pass (a POST that bills comment pages). Use area "discover" action "run_comments" with the run id (dry_run quotes it).'],
   [/^\/v1\/search\/everywhere\/runs\/[^/]+\/more$/, 'This is a more_url (a POST that bills 20 credits per search). Use area "search_runs" action "run_more" with the run id (dry_run quotes it).'],
   [/^\/v1\/search\/everywhere\/runs\/[^/]+\/include$/, 'This is an include_url (a POST that bills per read). Use area "search_runs" action "run_include" with the run id (dry_run quotes it).'],
   [/^\/v1\/search\/everywhere\/runs\/[^/]+\/resume$/, 'This is a resume_url (a POST). Use area "search_runs" action "run_resume" with the run id.'],

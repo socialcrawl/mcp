@@ -234,6 +234,7 @@ describe("socialcrawl_manage area creator_runs", () => {
     expect(MANAGE_ACTIONS.creator_runs).toEqual([
       "run_list",
       "run_get",
+      "run_status",
       "run_export",
       "run_legs",
       "run_cancel",

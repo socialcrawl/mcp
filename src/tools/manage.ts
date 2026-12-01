@@ -57,9 +57,10 @@ export const DRY_RUN_ACTIONS: Record<ManageArea, string[]> = {
   web: ["monitor_create", "monitor_update"],
   cohorts: ["create", "add_members", "query"],
   jobs: [],
-  // No discover-run, schedule, review-history, events or webhook-endpoint
-  // route reads dry_run (run resume/more refuse any query parameter).
-  discover: [],
+  // Of the discover routes only the comments pass reads dry_run (in its body,
+  // API-461); no schedule, review-history, events or webhook-endpoint route
+  // does (run resume/more refuse any query parameter).
+  discover: ["run_comments"],
   review_history: [],
   events: [],
   // more and include answer a free plan + estimate under `dry_run: true`.
@@ -281,7 +282,7 @@ async function dispatch(ctx: ApiContext, p: ManageParams, input: Record<string, 
     if (p.area === "discover") {
       const parsed = DiscoverInputSchema.safeParse(parsedInput);
       if (!parsed.success) return invalid(p.area, parsed.error);
-      return done(await discoverRuns(ctx, parsed.data as DiscoverParams));
+      return done(await discoverRuns(ctx, { ...(parsed.data as DiscoverParams), dryRun: sendDry }));
     }
     if (p.area === "review_history") {
       const parsed = ReviewHistoryInputSchema.safeParse(parsedInput);

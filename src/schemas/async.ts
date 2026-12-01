@@ -39,11 +39,15 @@ export const EVENT_TYPE_RE = /^[a-z0-9_]+(\.[a-z0-9_]+)+$/;
 export const DISCOVER_ACTIONS = [
   "run_list",
   "run_get",
+  "run_status",
   "run_export",
+  "run_results_csv",
+  "run_comments_csv",
   "run_legs",
   "run_cancel",
   "run_resume",
   "run_more",
+  "run_comments",
   "schedule_list",
   "schedule_get",
   "schedule_pause",
@@ -60,7 +64,7 @@ export const DiscoverInputSchema = z
     action: z
       .enum(DISCOVER_ACTIONS)
       .describe(
-        "DISCOVER RUNS (started with socialcrawl_request on prism/discover): 'run_list', 'run_get' (status + a page of rows; wait_s long-polls), 'run_export' (every row as JSONL), 'run_legs' (the search log), 'run_cancel', 'run_resume', 'run_more'. DISCOVER SCHEDULES (created by prism/discover with a schedule field): 'schedule_list', 'schedule_get', 'schedule_pause', 'schedule_resume', 'schedule_delete'. STORED LISTS (made with socialcrawl_request on POST prism/discover/inputs): 'input_list', 'input_append' (exclude entries), 'input_delete'. 'follow' GETs a data.next.* URL a previous answer returned (free reads on the SocialCrawl API only).",
+        "DISCOVER RUNS (started with socialcrawl_request on prism/discover): 'run_list', 'run_get' (status + a page of rows; wait_s long-polls), 'run_status' (status only, about 2 KB: the read to poll), 'run_export' (every row as JSONL), 'run_results_csv' / 'run_comments_csv' (the kept rows or their comments as CSV), 'run_legs' (the search log), 'run_cancel', 'run_resume', 'run_more', 'run_comments' (a comments pass over a finished posts run; bills; dry_run quotes it). DISCOVER SCHEDULES (created by prism/discover with a schedule field): 'schedule_list', 'schedule_get', 'schedule_pause', 'schedule_resume', 'schedule_delete'. STORED LISTS (made with socialcrawl_request on POST prism/discover/inputs): 'input_list', 'input_append' (exclude entries), 'input_delete'. 'follow' GETs a data.next.* URL a previous answer returned (free reads on the SocialCrawl API only).",
       ),
     run_id: z
       .string()
@@ -106,7 +110,7 @@ export const DiscoverInputSchema = z
       .max(25)
       .optional()
       .describe(
-        "run_get: long-poll up to this many seconds; answers early on a status change, a finished stage or 10% more rows. At most 5 long-polls per key at once (a 6th answers immediately). Free.",
+        "run_get / run_status: long-poll up to this many seconds; answers early on a status change, a finished stage or 10% more rows. At most 5 long-polls per key at once (a 6th answers immediately). Free.",
       ),
     view: z.enum(["posts", "accounts", "communities", "items"]).optional().describe("run_get/run_export: a view the run computed."),
     order: z
@@ -133,6 +137,20 @@ export const DiscoverInputSchema = z
       .record(z.string())
       .optional()
       .describe("run_get/run_export: group tags, sent as tag.<key>=<value> (e.g. { region: 'eu' })."),
+    format: z
+      .enum(["evidence", "compact", "text"])
+      .optional()
+      .describe("run_get/run_export: the row shape for this read, overriding the run's own: evidence (default), compact (about 80 to 130 tokens a row) or text."),
+    fields: z.string().max(2000).optional().describe("run_get/run_export: comma list of row paths to keep, overriding the run's own."),
+    summary: z
+      .enum(["full", "kept", "none"])
+      .optional()
+      .describe("run_get: how much of data.summary comes back: full (default), kept (the kept rows' counts only) or none."),
+    summary_extra: z
+      .string()
+      .regex(/^(by_week|top_terms)(,(by_week|top_terms))*$/, "summary_extra is by_week and/or top_terms, comma-separated")
+      .optional()
+      .describe("run_get: by_week (kept rows per week with the stance split and mean sentiment) and/or top_terms (top hashtags and words per group), comma-separated."),
     // ── run_resume / run_more ────────────────────────────────────────────
     max_credits: z
       .number()
@@ -141,9 +159,28 @@ export const DiscoverInputSchema = z
       .max(10_000_000)
       .optional()
       .describe(
-        "run_resume: the run's new cap (required to resume a run paused at its cap; it must be higher). run_more: the run's cap from now on, counting what it already spent.",
+        "run_resume: the run's new cap (required to resume a run paused at its cap; it must be higher). run_more: the run's cap from now on, counting what it already spent. run_comments: the most this pass may spend (default the quote's max).",
       ),
     retry_failed: z.boolean().optional().describe("run_resume: true fetches the failed and skipped searches again."),
+    attach_stored_only: z
+      .boolean()
+      .optional()
+      .describe(
+        "run_resume: true only attaches comment pages the run stored but no row shows (data.attached); bills nothing, keeps the status, and takes no max_credits or retry_failed.",
+      ),
+    top_posts: z.number().int().min(1).max(50).optional().describe("run_comments: posts read per group, 1-50 (default the run's own, else 3)."),
+    per_post: z.number().int().min(1).max(200).optional().describe("run_comments: comments read per post, 1-200 (default the run's own, else 20)."),
+    platforms: z
+      .array(z.string().min(1).max(64))
+      .min(1)
+      .max(50)
+      .optional()
+      .describe("run_comments: only these of the platforms the run searched (default all of them that have comments)."),
+    labels: z
+      .array(z.string().min(1).max(64))
+      .max(10)
+      .optional()
+      .describe("run_comments: up to 10 comment labels (sentiment, spam, question, purchase_intent, complaint, toxic, low_quality, ...)."),
     new_searches: z.boolean().optional().describe("run_more: true plans new searches over the run's keywords, steered by feedback."),
     feedback: z
       .object({
@@ -215,6 +252,7 @@ export const SEARCH_RUN_ACTIONS = [
 export const CREATOR_RUN_ACTIONS = [
   "run_list",
   "run_get",
+  "run_status",
   "run_export",
   "run_legs",
   "run_cancel",
@@ -297,7 +335,7 @@ export const CreatorRunsInputSchema = z
     action: z
       .enum(CREATOR_RUN_ACTIONS)
       .describe(
-        "CREATOR SEARCH RUNS (started by prism/creators via socialcrawl_request): 'run_list', 'run_get' (creators + status; wait_s long-polls), 'run_export' (JSONL), 'run_legs', 'run_cancel', 'run_resume', 'run_more', 'run_save' (stores the creators as author lists, free, and returns data.next.follow — a POST prism/discover schedule body that watches them for new posts). 'follow' GETs a data.next.* read URL.",
+        "CREATOR SEARCH RUNS (started by prism/creators via socialcrawl_request): 'run_list', 'run_get' (creators + status; wait_s long-polls), 'run_status' (status only: the read to poll), 'run_export' (JSONL), 'run_legs', 'run_cancel', 'run_resume', 'run_more', 'run_save' (stores the creators as author lists, free, and returns data.next.follow — a POST prism/discover schedule body that watches them for new posts). 'follow' GETs a data.next.* read URL.",
       ),
     run_id: runIdField,
     ...runReadFields,

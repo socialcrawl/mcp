@@ -4,6 +4,64 @@ All notable changes to `socialcrawl-mcp` are documented here. The format
 loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.0] - 2026-12-01
+
+Re-synced with the backend registry (UPGRADE-LOG API-445 to API-475, registry `b7e3f9d86959` dumped from `971b197c3`; the rows deployed 30/11/2026 and 01/12/2026 in `e86e92d2d`, `61109109b`, `faf748395`, `1c269cd0d` and `000d86beb`): 95 platforms / 820 → **827 endpoints**.
+
+### Added (API-447 to API-450)
+
+- **`facebook/post/comments/full`.** A Facebook post's whole thread, every comment and reply with its author, from a post, reel, video or photo link. Metered by the rows returned: 1 credit per 4 rows, at least 3, so a 140-row thread costs 35. A call that waits for its answer returns up to 300 rows (75 credits held at the default), `async=true` up to 5,000 (1,250 held). `include=author_ids` looks up author ids (1 credit per id found, 100 held). A thread cut short comes back with `data.truncated` and a `thread_cut` warning, and is never cached. A `limit` below the thread's size returns that many rows (API-448). The call waits for its own 250 s route.
+- **`tiktokshop/user/sales`.** A creator's TikTok Shop GMV for 7, 30 and 90 days and lifetime, growth, units sold, GMV per 1,000 views, price range, and the products and shops they promote (`author.ext.shop_sales`, with up to 100 promoted products in `author.ext.shop_products`). `markets` (US, GB, SG) and `period_days` (7, 30, 90). 36 credits flat whatever the markets; a creator with no figures is a free 404.
+- **Four affiliate lanes.** `tiktokshop/affiliates/search` (filters on category, GMV, GMV per 1,000 views, growth, followers, median plays, likes and comments, and how recently a creator promoted), `product/affiliates` (`url` or `product_id`), `shop/affiliates` (`url` or `shop_id`) and `affiliates/similar` (`query`, a description of your product). Each row is the `user/sales` author. `limit` 1 to 25 (default 10); 107 credits per creator returned, `limit` x 107 held (1,070 at the default), an empty answer free. The source's daily limit is a free 503 with `Retry-After`.
+
+### Added (API-454)
+
+- **Author ids on Facebook comments.** `include=author_ids` on `facebook/post/comments` and `facebook/post/comment/replies` looks up the numeric id behind vanity, `profile.php?id=` and `/people/` author links (never a bare pfbid link), 1 credit per id found, at most 50 a page (100 on `comments/full`); a cached or failed lookup is refunded. The price ceiling of those two lanes is now 55 (was 5).
+
+### Added (API-451, API-452)
+
+- **`prism/profiles` `include=insights`.** For YouTube, TikTok and Instagram rows: `author.ext.insights` with 90-day growth, medians, gender, languages and the creator's published addresses as `contacts`, and `insights_status` on the row. The insights leaves (`family_friendly`, `private`, the growth and median figures, languages, `contacts`) are in the `prism/profiles` output contract. 1 credit per creator whose insights are added, 36 when a contact comes back, nothing when insights are not added; the call holds 36 credits a handle. Any other platform is a free 400.
+- **`youtube/channel/about`.** `author.ext.public_email_in_description` and `author.ext.public_email_fresh`, nullable booleans filled when the button address comes from the first source, null otherwise.
+
+### Added: discover runs (API-455 to API-465)
+
+- **`run_status`** (`socialcrawl_manage` areas `discover` and `creator_runs`): `GET runs/{run_id}/status`, free, takes only `wait_s` (up to 25). It answers `run`, `next` and `_warnings`, about 2 KB where `run_get` is about 100 KB, so it is the read to poll. Every run answer's `next.poll_url` points at it, and `follow` takes it.
+- **CSV exports.** `run_results_csv` (`results.csv`, one line per kept post row, then one `question.<id>` column per question) and `run_comments_csv` (`comments.csv`, keyed by `post_id`), free, with the same filters and cursor as `run_export`. A run that is not posts is a free 400 `csv_posts_only`.
+- **`run_comments`.** `POST runs/{run_id}/comments` reads comments for a finished posts run: `top_posts` 1 to 50, `per_post` 1 to 200, `platforms`, `labels` (up to 10) and `max_credits`. The comment pages bill at their lanes' prices; `dry_run` quotes it free (the one discover route that takes a dry run). Refused free while the run runs (409 `run_running`) or owes other work (409 `run_has_unsent_work`).
+- **`attach_stored_only`** on `run_resume` attaches comment pages the run stored but no row shows. It bills nothing and keeps the status; sent beside `max_credits` or `retry_failed` it is refused locally.
+- **Read shape.** `format` (evidence, compact, text) and `fields` on `run_get` and the exports override the run's own; `summary` (full, kept, none) and `summary_extra` (`by_week`, `top_terms`) on `run_get`.
+- **`notify_url`** on the `prism/discover` POST: one signed POST `discover.run_settled` when the run settles. The `discover-runs` docs topic covers it, the named stages and `eta_s`, `kind` on every export line (the last is the trailer), the new row fields (`language_source`, `author.display_name`, `author.url`, `judgments.stance.best` and `scores`, `geo.country.known`) and `recommended_max_credits` on a dry run.
+
+### Added (API-466 to API-475)
+
+- **Comments.** `prism/comments` names `data.post.comment_count`, `comment_count_includes_replies`, `data.scope` and `computed.language` on each comment. `facebook/post/comments` fills `comment.url` (the post link with `?comment_id=`). TikTok's `comment.url` on `tiktok/post/comments` stays null and listed as never filled: the API withdrew its link, which opened the post rather than the comment.
+- **TikTok, Ad Library, Amazon.** `tiktok/user/audience` adds `data.countries` (numeric `share`), `n` and `basis`; `tiktok/search/users` `author.verified` is nullable; `facebook/adlibrary/search/companies` ranks an exact name first, then verified pages, then followers; `amazon/reviews` `data.total` is the product's full review count.
+- **`google_trends/regions`.** Where 1 to 5 keywords are searched most: countries worldwide, or a country's regions, metros (US) or cities by `resolution`, with `timeframe` and `category`; `value_type` says whether the values are an index or a share. 5 credits; no data is a free 404.
+- **Several places on `google_trends/explore`.** Up to 10 comma-separated places in `location` answer `data.by_location`, 5 credits per place that returns data (5 to 50).
+- **Naver breakdowns.** `breakdown` (`device`, `gender`, `age`) on `naver/search-trend` is one request per segment at 5 credits (10 for gender or device, 55 for every age band, fewer when the matching filter narrows it); on `naver/shopping-insight/keyword` it is one request per keyword (up to 25). `data.series` carries `segment` and `segment_label`.
+- **Facebook in `prism/find-accounts`.** `platforms=facebook` searches Facebook pages, 1 credit plus 1 judged; a page is never looked up by `profile_check`.
+- **Also new in the registry (no upgrade-log row yet).** `prism/reviews/bulk` declares `include=business_full` and `country` (the App Store and Google Play storefront), and `yelp/business/reviews` reads aliases with non-Latin letters and names what its backup source leaves null.
+
+### Changed (API-445, API-446, API-453)
+
+Behaviour only; no price moved.
+
+- **TikTok local trending.** `tiktok/trending` with `feed=local` starts its top-up while a slow first pull is still out, so a slow hour no longer ends on a short page. 5 credits as before.
+- **Long transcripts.** `tiktok/post/transcript` with `language` takes a video up to 10 minutes whatever its file size, where one over 20 MB answered a free 400 `video_too_long`. 10 credits as before.
+- **Discover comments.** `prism/discover` finishes its comments stage inside its deadline, and a cancelled run's held credits are released.
+
+### Fixed (local quotes)
+
+- **Per-row holds.** `socialcrawl_estimate`, the cost guard and the dry run quoted the page price of a band that meters on `limit`: `facebook/post/comments/full` showed 1 credit where it holds `ceil(limit / 4)` (at least 3, 75 by default), and the four affiliate lanes showed 10 where they hold `limit` x 107 (1,070 by default), so a call could pass `max_credits` or the confirmation threshold unchecked. Both now quote exactly from the rule's own wording, and the band counts as explained.
+- **Per-handle holds.** `prism/profiles` quoted the 126,375-credit ceiling for any batch. A batch of handles now quotes each handle at its own platform's price, plus 36 a handle for `include=insights` on YouTube, TikTok and Instagram; a call that joins posts or comments still quotes the ceiling.
+- **Per-unit holds.** `google_trends/explore`, `naver/search-trend`, `naver/shopping-insight/keyword` and `prism/find-accounts` are quoted from the units the call names (places, segments, keywords, platforms and profile lookups). The cost guard quoted the band's ceiling (50 for any `location`, 55 for any `breakdown`, `gender` or `device`, 25 for every shopping-insight call) and 6 for any find-accounts call, where a company call holds 17 and a call on every platform up to 35.
+- **`socialcrawl_pricing` follows the rule's meter.** Its quote for one call showed the page price where the hold follows `limit`, a value price or the units above (`facebook/post/comments/full` with `limit=100`: 1 shown, 25 held; `twitter/tweet/replies` with `sort=likes`: 1 shown, 2 held). It now agrees with the cost guard.
+- **`follow`** takes the status read and the CSV exports, and refuses the comments POST with the action to use.
+- **`x-client-tag` on discover runs (API-463).** The bundled guide said a run's own searches are not tagged; a run's searches, comment pages and judging now keep the tag, so `credits/usage?group_by=tag` shows the run's spend.
+- **Tool titles.** The six new endpoints have written titles on the hosted surface.
+
+Upgrade-log cursor: API-475 (open: API-027 held, API-063 decide, API-074 held, API-469 backend field text). Registry fingerprint `b7e3f9d869595886d19cbcda5667391866924d4188f4d8bfbf7c842f33f31e80`.
+
 ## [2.5.0] - 2026-11-29
 
 Re-synced with the backend registry (UPGRADE-LOG API-231 to API-444, registry `7ae238a672d1`, deployed 29/11/2026 and 30/11/2026 in `10b7b0703`, `49ce3219a`, `ceb7610e2`, `d46858346`, `c9af7c8a8`, `6c72625a0`, `e86e92d2d` and `00d9f442e`): 95 platforms / 802 → **820 endpoints**.

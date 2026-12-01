@@ -34,7 +34,8 @@ import {
   LEVERS,
 } from "../judgments.js";
 import type { Endpoint } from "../types.js";
-import { bandExplained, pagesLever, unaskedJoinCredits } from "../cost-guard.js";
+import { bandExplained, meteredBase, pagesLever, unaskedJoinCredits } from "../cost-guard.js";
+import { valueAndAddOnCredits } from "../value-prices.js";
 import { errorFromText, isErrorText } from "../result.js";
 import type { ToolOutput } from "../result.js";
 
@@ -366,6 +367,8 @@ function callQuote(endpoint: Endpoint, params: PricingParams): string[] {
   const pageFloor = bestCaseCost(endpoint.pricing);
   const exact = bandExplained(endpoint);
   let pageHold: number;
+  // A batch priced per handle is the whole hold: no joins, judgments or pages on top.
+  let wholeCall = false;
   if (!exact) {
     // The band's ceiling includes every join; a join the call does not turn
     // on is not held, so it comes off (tiktok/search: 62 − 20 for an unasked
@@ -380,18 +383,35 @@ function callQuote(endpoint: Endpoint, params: PricingParams): string[] {
         : `| the page (metered band ${formatCost(endpoint.pricing)}, every opt-in included) | up to ${pageHold}cr |`,
     );
     notes.push("This endpoint meters on more than joins and judgments (see the rule above), so the band's ceiling is the budget; the settled charge follows the rule.");
-  } else if (hydration) {
-    pageHold = hydration.held;
-    rows.push(`| the page itself | ${hydration.base}cr |`);
-    for (const l of hydration.lanes) {
-      rows.push(`| \`include=${l.lane.token}\` (${l.rows} rows × ${l.lane.creditsPerItem}cr) | ${l.held}cr |`);
-    }
   } else {
-    pageHold = endpoint.pricing.cost;
-    rows.push(`| the page itself | ${pageHold}cr |`);
+    // The rule's own meter for these params (rows on `limit`, places,
+    // segments, platforms, handles), quoted as the cost guard quotes it.
+    const metered = meteredBase(endpoint, q);
+    const base = metered?.credits ?? endpoint.pricing.cost;
+    const pageRow = metered ? `| the call (${metered.basis}) | ${base}cr |` : `| the page itself | ${base}cr |`;
+    if (metered?.whole) {
+      wholeCall = true;
+      pageHold = base;
+      rows.push(pageRow);
+    } else if (hydration) {
+      pageHold = hydration.held - hydration.base + base;
+      rows.push(pageRow);
+      for (const l of hydration.lanes) {
+        rows.push(`| \`include=${l.lane.token}\` (${l.rows} rows × ${l.lane.creditsPerItem}cr) | ${l.held}cr |`);
+      }
+    } else {
+      pageHold = base;
+      rows.push(pageRow);
+    }
+    // A value that sets the page price (sort=likes) or a fixed include add-on.
+    const addOns = wholeCall ? 0 : valueAndAddOnCredits(endpoint, q);
+    if (addOns > 0) {
+      pageHold += addOns;
+      rows.push(`| a value price or \`include\` add-on these params name (rule above) | ${addOns}cr |`);
+    }
   }
   // API-280/281: further pages asked with `pages`, each at the posts page price.
-  const lever = exact ? pagesLever(endpoint) : undefined;
+  const lever = exact && !wholeCall ? pagesLever(endpoint) : undefined;
   const pagesAsked = Number(q.pages);
   if (lever && Number.isFinite(pagesAsked) && pagesAsked > 1) {
     const further = Math.min(Math.floor(pagesAsked), lever.max) - 1;
@@ -405,7 +425,7 @@ function callQuote(endpoint: Endpoint, params: PricingParams): string[] {
 
   const jq = quoteJudgments(endpoint, q);
   // Inside an unexplained band the judgment holds are already in the ceiling.
-  if (!exact) {
+  if (!exact || wholeCall) {
     jq.held = 0;
     jq.labelHold = 0;
     jq.relevanceHold = 0;

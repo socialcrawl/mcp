@@ -64,11 +64,15 @@ describe("socialcrawl_manage — the new areas", () => {
     expect(MANAGE_ACTIONS.discover).toEqual([
       "run_list",
       "run_get",
+      "run_status",
       "run_export",
+      "run_results_csv",
+      "run_comments_csv",
       "run_legs",
       "run_cancel",
       "run_resume",
       "run_more",
+      "run_comments",
       "schedule_list",
       "schedule_get",
       "schedule_pause",
@@ -95,7 +99,8 @@ describe("socialcrawl_manage — the new areas", () => {
   });
 
   it("offers no dry run on routes that do not read it, and refuses one free", async () => {
-    expect(DRY_RUN_ACTIONS.discover).toEqual([]);
+    // API-461: the comments pass is the one discover route that reads dry_run.
+    expect(DRY_RUN_ACTIONS.discover).toEqual(["run_comments"]);
     expect(DRY_RUN_ACTIONS.review_history).toEqual([]);
     expect(DRY_RUN_ACTIONS.events).toEqual([]);
     const spy = forbidFetch();
@@ -109,8 +114,8 @@ describe("socialcrawl_manage — the new areas", () => {
 
   it("rejects an unknown action with the area's list, free", async () => {
     const spy = forbidFetch();
-    const out = await call("discover", "run_status", RUN_ID);
-    expect(out.text).toContain('Unknown action "run_status"');
+    const out = await call("discover", "run_peek", RUN_ID);
+    expect(out.text).toContain('Unknown action "run_peek"');
     expect(out.text).toContain("run_get");
     expect(spy).not.toHaveBeenCalled();
   });

@@ -258,7 +258,7 @@ export function createServer(baseCtx: ApiContext, options: ServerOptions = {}): 
     {
       title: "Manage Stateful and Background Work",
       description:
-        "By area + action: monitors, cohorts, web (scrape, crawl, agents, page monitors, sessions), jobs, discover, search_runs (search lists, watches), creator_runs, review_history, events (feed, webhooks). Wrong fields refused free. Managing is free; scrapes, jobs, queries, run_more/include, monitor runs bill.\ndry_run: true quotes, creating nothing. rows_new alerts need track. Docs: discover-runs, search-runs.",
+        "By area + action: monitors, cohorts, web (scrape, crawl, agents, page monitors, sessions), jobs, discover, search_runs (search lists, watches), creator_runs, review_history, events (feed, webhooks). Wrong fields refused free. Managing is free; scrapes, jobs, queries, run_more/include/comments, monitor runs bill.\ndry_run: true quotes, creating nothing. rows_new alerts need track. Docs: discover-runs, search-runs.",
       inputSchema: withNormalizedArgs(ManageInputSchema, "manage"),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     },

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { ENDPOINTS } from "../data/endpoints.js";
-import { HELD_CONTACT_WALK_ENDPOINTS, stripHeldSurfaces } from "../held-surfaces.js";
+import { readFileSync } from "node:fs";
+import { findEndpoint } from "../data/endpoints.js";
+import { HELD_CONTACT_WALK_ENDPOINTS, UNTOUCHED_ENDPOINTS, stripHeldSurfaces } from "../held-surfaces.js";
 
 /**
  * UPGRADE-LOG API-074: `include=contacts` (the contact walk, with `roles`,
@@ -121,6 +123,41 @@ describe("stripHeldSurfaces", () => {
 // The guide is the in-repo skill's SKILL.md and the recipes come from the
 // codebase: both carry the held surfaces too (UPGRADE-LOG trap 1), so the
 // generator strips them on the way in.
+describe("API-451 is live: the contact-walk hold leaves prism/profiles insights alone", () => {
+  // The skills sync (01/12/2026) found its sentence strip removing the
+  // include=insights text, which says contacts are "shaped as
+  // `author.ext.contacts[]`". The MCP strip is per endpoint, and prism/profiles
+  // is exempt by name so a wider strip can never reach it.
+  const dump = JSON.parse(readFileSync(new URL("../../registry-dump.json", import.meta.url), "utf8")) as {
+    endpoints: Array<{ platform: string; resource: string; method: string; description: string; pricing: { description?: string }; optionalParams: Array<{ name: string; description?: string }> }>;
+  };
+  const raw = dump.endpoints.find((e) => e.platform === "prism" && e.resource === "profiles" && e.method === "POST")!;
+
+  it("names prism/profiles as untouched, and never as held", () => {
+    expect(UNTOUCHED_ENDPOINTS.has("prism/profiles")).toBe(true);
+    for (const id of UNTOUCHED_ENDPOINTS) expect(HELD_CONTACT_WALK_ENDPOINTS.has(id), id).toBe(false);
+  });
+
+  it("the registry text names author.ext.contacts there (the shape the skills strip caught)", () => {
+    expect(raw.optionalParams.find((p) => p.name === "include")?.description).toContain("shaped as `author.ext.contacts[]`");
+    expect(raw.pricing.description).toMatch(/include: "insights"/);
+  });
+
+  it("stripHeldSurfaces returns prism/profiles unchanged, even if it were listed as held", () => {
+    expect(stripHeldSurfaces([raw])[0]).toEqual(raw);
+    const widened = new Set([...HELD_CONTACT_WALK_ENDPOINTS, "prism/profiles"]);
+    expect(stripHeldSurfaces([raw], widened)[0]).toEqual(raw);
+  });
+
+  it("the bundled prism/profiles keeps every insights sentence and its include text", () => {
+    const e = findEndpoint("prism", "profiles", "POST")!;
+    expect(e.description).toBe(raw.description);
+    expect(e.pricing.description).toBe(raw.pricing.description);
+    expect(e.optionalParams.find((p) => p.name === "include")?.description).toBe(raw.optionalParams.find((p) => p.name === "include")?.description);
+    expect(e.description).toMatch(/Add `insights` to `include`/);
+  });
+});
+
 describe("held surfaces — bundled guide and recipes", () => {
   it("the guide names neither the contact walk nor Listening", async () => {
     const { GUIDE } = await import("../data/guide.js");

@@ -2,7 +2,7 @@ import type { z } from "zod";
 import type { ApiContext } from "../context.js";
 import { RUN_ID_RE, WATCH_ID_RE } from "../schemas/async.js";
 import type { CreatorRunsInputSchema, SearchRunsInputSchema } from "../schemas/async.js";
-import { LONG_READ_TIMEOUT_MS, pruneQuery, render, resolveFollowUrl, sendRequest } from "./async-common.js";
+import { LONG_READ_TIMEOUT_MS, followFormat, pruneQuery, render, resolveFollowUrl, sendRequest } from "./async-common.js";
 import type { AsyncRequestOptions } from "./async-common.js";
 
 /**
@@ -125,7 +125,9 @@ async function runCommon(
         cost: "0 credits",
         notes: paged
           ? [followHint(fam.area)]
-          : ['One row per line. The last line is {"complete":true,"changes_url":…}, or {"next_cursor":"…"} when the stream stopped early: call again with that cursor and the SAME filters.'],
+          : fam.area === "creator_runs"
+            ? ['One row per line, each with `kind` (`account`, `warning`, `removed`, `trailer`). The last line is the `kind: "trailer"` line: `complete: true`, or `next_cursor` when the stream stopped early: call again with that cursor and the SAME filters.']
+            : ['One row per line. The last line is {"complete":true,"changes_url":…}, or {"next_cursor":"…"} when the stream stopped early: call again with that cursor and the SAME filters.'],
         response,
         format: paged ? "json" : "jsonl",
         errorHints: RUN_ERROR_HINTS,
@@ -315,6 +317,30 @@ export async function creatorRuns(ctx: ApiContext, input: CreatorRunsParams): Pr
   const idem = input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {};
 
   switch (input.action) {
+    case "run_status": {
+      // API-455: the light read to poll (run, next, _warnings), wait_s only.
+      const extra = Object.keys(input).filter(
+        (k) => !["action", "run_id", "wait_s", "idempotencyKey"].includes(k) && (input as Record<string, unknown>)[k] !== undefined,
+      );
+      if (extra.length > 0) {
+        return `Error: Invalid parameter value(s): run_status takes only \`wait_s\`, not ${extra.map((k) => `\`${k}\``).join(", ")}: it answers the run's status alone. Read creators with "run_get". Nothing was sent.`;
+      }
+      const response = await sendRequest(ctx, {
+        method: "GET",
+        path: `${runPath}/status`,
+        query: pruneQuery({ wait_s: input.wait_s?.toString() }),
+        errorPlatform: "prism",
+        timeoutMs: LONG_READ_TIMEOUT_MS,
+      });
+      return render({
+        title: "SocialCrawl Creator Run: status",
+        label: `GET ${CREATORS.runs}/${input.run_id}/status${input.wait_s ? ` (wait_s=${String(input.wait_s)})` : ""}`,
+        cost: "0 credits",
+        notes: ["`run`, `next` and `_warnings` only (a few KB): poll this, then read creators with \"run_get\" or \"run_export\".", followHint("creator_runs")],
+        response,
+        errorHints: RUN_ERROR_HINTS,
+      });
+    }
     case "run_more": {
       const body: Record<string, unknown> = {};
       for (const k of ["new_searches", "max_credits", "pages"] as const) if (input[k] !== undefined) body[k] = input[k];
@@ -362,7 +388,7 @@ async function follow(ctx: ApiContext, url: string | undefined, area: string): P
     cost: "0 credits (a free read)",
     notes: [followHint(area)],
     response,
-    format: resolved.path.split("?")[0]!.endsWith(".jsonl") ? "jsonl" : "json",
+    format: followFormat(resolved.path),
     errorHints: RUN_ERROR_HINTS,
   });
 }

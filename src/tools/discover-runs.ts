@@ -5,6 +5,7 @@ import {
   EVENTS_CURSOR_EXPIRED_HINT,
   LONG_READ_TIMEOUT_MS,
   dataOf,
+  followFormat,
   pruneQuery,
   render,
   resolveFollowUrl,
@@ -29,14 +30,26 @@ import type { AsyncRequestOptions } from "./async-common.js";
  *   on a free read route of the configured SocialCrawl API only — never a
  *   billable `continue_url`, a POST, or another host.
  *
- * None of these routes honours `dry_run` (resume/more refuse any query
- * parameter), so the area takes no dry run.
+ * Only the comments pass (`run_comments`, `POST …/runs/{run_id}/comments`)
+ * takes a dry run, as `dry_run: true` in its body (a free quote); no other
+ * run or schedule route reads one (resume/more refuse any query parameter).
  */
 
-export type DiscoverParams = DiscoverInput;
+export type DiscoverParams = DiscoverInput & { dryRun?: boolean };
 export type ReviewHistoryParams = ReviewHistoryInput;
 
-const RUN_ACTIONS_WITH_ID = new Set(["run_get", "run_export", "run_legs", "run_cancel", "run_resume", "run_more"]);
+const RUN_ACTIONS_WITH_ID = new Set([
+  "run_get",
+  "run_status",
+  "run_export",
+  "run_results_csv",
+  "run_comments_csv",
+  "run_legs",
+  "run_cancel",
+  "run_resume",
+  "run_more",
+  "run_comments",
+]);
 const SCHEDULE_ACTIONS_WITH_ID = new Set(["schedule_get", "schedule_pause", "schedule_resume", "schedule_delete"]);
 
 const RUN_ERROR_HINTS: Record<string, string> = {
@@ -46,15 +59,28 @@ const RUN_ERROR_HINTS: Record<string, string> = {
     'more is offered only on a completed run: poll it with action "run_get" (wait_s 25) until status is completed, or "run_resume" it first.',
   CONCURRENCY_LIMIT: "Too many calls in flight on this key; wait a moment and retry. Nothing was charged.",
   SERVICE_UNAVAILABLE: "Retryable: nothing was charged. Retry the same call after a few seconds.",
+  csv_posts_only:
+    'The CSV exports carry post rows only; this run\'s export is accounts, communities or items. Use "run_export" (JSONL) for it.',
+  run_running: 'The run is still running: poll it with "run_status" (wait_s 25) until it settles, then send the comments pass again.',
+  run_has_unsent_work:
+    'The run still owes searches or calls that are not comment pages, and a comments pass never resumes them: "run_resume" it first (or cancel it), then send the pass.',
 };
 
 const FOLLOW_HINT =
-  '**Next:** any `data.next.*` URL above (status_url, results_url, changes_url) can be passed to action "follow" (input.url); continue_url bills and is NOT followed (use socialcrawl_request), resume_url/more_url map to "run_resume"/"run_more".';
+  '**Next:** any `data.next.*` URL above (poll_url, status_url, results_url, changes_url) can be passed to action "follow" (input.url); continue_url bills and is NOT followed (use socialcrawl_request), resume_url/more_url map to "run_resume"/"run_more".';
+
+/** The trailer every export ends with (API-459: each line carries `kind`). */
+const EXPORT_NOTE =
+  'One row per line, each with `kind` (`post`, `account`, `community`, `item`, `warning`, `removed`, `trailer`). The last line is the `kind: "trailer"` line: `complete: true`, or `next_cursor` when the stream stopped early (about 45 s): call again with that cursor and the SAME filters. Long exports are cut at this tool\'s response size limit; prefer "run_get" pages for large runs.';
 
 /** The run read filters (`RUN_PARAMS` / `JSONL_PARAMS` in the run routes). */
 function runReadQuery(input: DiscoverParams, withPaging: boolean): Record<string, string> | string {
+  const name = input.action;
   if (!withPaging && (input.wait_s !== undefined || input.page_size !== undefined)) {
-    return 'Error: Invalid parameter value(s): run_export takes no `wait_s` or `page_size`: it streams every matching row and ends with {"complete":true} or {"next_cursor":…}. Nothing was sent.';
+    return `Error: Invalid parameter value(s): ${name} takes no \`wait_s\` or \`page_size\`: it streams every matching row and ends with a trailer line ({"kind":"trailer","complete":true} or {"kind":"trailer","next_cursor":…}). Nothing was sent.`;
+  }
+  if (!withPaging && (input.summary !== undefined || input.summary_extra !== undefined)) {
+    return `Error: Invalid parameter value(s): ${name} takes no \`summary\` or \`summary_extra\` (the export carries rows, not the run summary; read it with "run_get"). Nothing was sent.`;
   }
   if (withPaging && input.page_size !== undefined && input.page_size > 100) {
     return "Error: Invalid parameter value(s): `page_size` on run_get is 1 to 100 (default 50). Nothing was sent.";
@@ -71,10 +97,15 @@ function runReadQuery(input: DiscoverParams, withPaging: boolean): Record<string
     sort: input.sort,
     state: input.state,
     include: input.include,
+    // API-458: the row shape for this read, and how much summary comes back.
+    format: input.format,
+    fields: input.fields,
   };
   if (withPaging) {
     query.wait_s = input.wait_s?.toString();
     query.page_size = input.page_size?.toString();
+    query.summary = input.summary;
+    query.summary_extra = input.summary_extra;
   }
   for (const [k, v] of Object.entries(input.tags ?? {})) {
     if (!/^[A-Za-z0-9_.-]{1,64}$/.test(k)) {
@@ -164,6 +195,32 @@ export async function discoverRuns(ctx: ApiContext, input: DiscoverParams): Prom
       });
     }
 
+    case "run_status": {
+      // API-455: the read to poll answers run, next and _warnings only, and takes only wait_s.
+      const extra = Object.keys(input).filter((k) => !["action", "run_id", "wait_s", "dryRun"].includes(k) && (input as Record<string, unknown>)[k] !== undefined);
+      if (extra.length > 0) {
+        return `Error: Invalid parameter value(s): run_status takes only \`wait_s\`, not ${extra.map((k) => `\`${k}\``).join(", ")}: it answers the run's status alone. Read rows with "run_get". Nothing was sent.`;
+      }
+      const response = await sendRequest(ctx, {
+        method: "GET",
+        path: `${runPath}/status`,
+        query: pruneQuery({ wait_s: input.wait_s?.toString() }),
+        errorPlatform: "prism",
+        timeoutMs: LONG_READ_TIMEOUT_MS,
+      });
+      return render({
+        title: "SocialCrawl Discover Run: status",
+        label: `GET /v1/prism/discover/runs/${input.run_id}/status${input.wait_s ? ` (wait_s=${input.wait_s})` : ""}`,
+        cost: "0 credits",
+        notes: [
+          "`run` only (status, `progress.stages` and `progress.current_stage`, rows collected, judging and held, `eta_s` with `eta_basis`, `credits_remaining`), `next` and `_warnings`: about 2 KB where `run_get` is about 100 KB. Poll this; read rows with \"run_get\" or the exports once it settles.",
+          FOLLOW_HINT,
+        ],
+        response,
+        errorHints: RUN_ERROR_HINTS,
+      });
+    }
+
     case "run_export": {
       const query = runReadQuery(input, false);
       if (typeof query === "string") return query;
@@ -178,11 +235,37 @@ export async function discoverRuns(ctx: ApiContext, input: DiscoverParams): Prom
         title: "SocialCrawl Discover Run — JSONL export",
         label: `GET /v1/prism/discover/runs/${input.run_id}/results.jsonl`,
         cost: "0 credits",
-        notes: [
-          'One row per line. The last line is {"complete":true}, or {"next_cursor":"…"} when the stream stopped early (about 45 s): call run_export again with that cursor and the SAME filters. Long exports are cut at this tool\'s response size limit; prefer "run_get" pages for large runs.',
-        ],
+        notes: [EXPORT_NOTE],
         response,
         format: "jsonl",
+        errorHints: RUN_ERROR_HINTS,
+      });
+    }
+
+    case "run_results_csv":
+    case "run_comments_csv": {
+      // API-460: results.jsonl's own answer as CSV (same filters and cursor).
+      const query = runReadQuery(input, false);
+      if (typeof query === "string") return query;
+      const file = action === "run_results_csv" ? "results.csv" : "comments.csv";
+      const response = await sendRequest(ctx, {
+        method: "GET",
+        path: `${runPath}/${file}`,
+        query,
+        errorPlatform: "prism",
+        timeoutMs: LONG_READ_TIMEOUT_MS,
+      });
+      return render({
+        title: `SocialCrawl Discover Run: ${file}`,
+        label: `GET /v1/prism/discover/runs/${input.run_id}/${file}`,
+        cost: "0 credits",
+        notes: [
+          action === "run_results_csv"
+            ? "One line per kept post row: fixed columns, then one `question.<id>` column per question. RFC 4180, UTF-8 with a BOM, formula-like cells guarded. Same filters and cursor as \"run_export\"; a run that is not posts is a free 400 `csv_posts_only`."
+            : "One line per comment the rows carry, keyed by `post_id`. RFC 4180, UTF-8 with a BOM, formula-like cells guarded. Same filters and cursor as \"run_export\"; a run that is not posts is a free 400 `csv_posts_only`.",
+        ],
+        response,
+        format: "csv",
         errorHints: RUN_ERROR_HINTS,
       });
     }
@@ -217,9 +300,25 @@ export async function discoverRuns(ctx: ApiContext, input: DiscoverParams): Prom
     }
 
     case "run_resume": {
+      if (input.attach_stored_only === true) {
+        // API-462: read back stored comment pages no row shows; nothing else.
+        if (input.max_credits !== undefined || input.retry_failed !== undefined) {
+          return 'Error: Invalid parameter value(s): `attach_stored_only` reads back only the comment pages the run already stored, so it takes no `max_credits` or `retry_failed`. Send {"attach_stored_only": true} alone, or drop it to resume the run. Nothing was sent.';
+        }
+        const response = await sendRequest(ctx, { method: "POST", path: `${runPath}/resume`, body: { attach_stored_only: true }, errorPlatform: "prism" });
+        return render({
+          title: "SocialCrawl Discover Run: stored comments attached",
+          label: `POST /v1/prism/discover/runs/${input.run_id}/resume (attach_stored_only)`,
+          cost: "0 credits: it bills nothing and keeps the run's status; `data.attached` counts the posts and pages attached.",
+          notes: ["If `_warnings` says posts with stored pages were not reached in this call, send it again to attach the rest.", FOLLOW_HINT],
+          response,
+          errorHints: RUN_ERROR_HINTS,
+        });
+      }
       const body: Record<string, unknown> = {};
       if (input.max_credits !== undefined) body.max_credits = input.max_credits;
       if (input.retry_failed !== undefined) body.retry_failed = input.retry_failed;
+      if (input.attach_stored_only === false) body.attach_stored_only = false;
       const response = await sendRequest(ctx, { method: "POST", path: `${runPath}/resume`, body, errorPlatform: "prism" });
       return render({
         title: "SocialCrawl Discover Run — resumed",
@@ -253,6 +352,31 @@ export async function discoverRuns(ctx: ApiContext, input: DiscoverParams): Prom
           "metered — each new search bills at its lane price under the run's max_credits (checked against the cap, balance and key budget before anything moves). A 200 with data.more.nothing_more starts and charges nothing. The route takes no Idempotency-Key: check the run with run_get before repeating a more.",
         notes: [
           'Read ONLY the rows this adds with action "run_get" and changes_since = data.more.since_version (or follow data.next.changes_url).',
+          FOLLOW_HINT,
+        ],
+        response,
+        errorHints: RUN_ERROR_HINTS,
+      });
+    }
+
+    case "run_comments": {
+      // API-461: a comments pass over a settled posts run's kept rows.
+      const body: Record<string, unknown> = {};
+      for (const k of ["top_posts", "per_post", "platforms", "labels", "max_credits"] as const) {
+        if (input[k] !== undefined) body[k] = input[k];
+      }
+      if (input.dryRun) body.dry_run = true;
+      const response = await sendRequest(ctx, { method: "POST", path: `${runPath}/comments`, body, errorPlatform: "prism" });
+      return render({
+        title: "SocialCrawl Discover Run: comments pass",
+        label: `POST /v1/prism/discover/runs/${input.run_id}/comments${input.dryRun ? " (dry run)" : ""}`,
+        cost: input.dryRun
+          ? "0 credits: a dry run answers the pass's estimate and starts nothing"
+          : "metered: the comment pages bill at their lanes' prices (as the run's comments stage does) under max_credits, which defaults to the quote's max; a page an earlier pass stored replays free, and a post that already carries comments keeps them.",
+        notes: [
+          input.dryRun
+            ? "Ask the user to approve the quoted credits, then send the same fields without dry_run."
+            : 'The answer is 202 with the run: poll "run_status" (wait_s 25), then read the comments with "run_get" or "run_comments_csv".',
           FOLLOW_HINT,
         ],
         response,
@@ -377,7 +501,7 @@ export async function discoverRuns(ctx: ApiContext, input: DiscoverParams): Prom
         cost: "0 credits (a free read)",
         notes: [FOLLOW_HINT],
         response,
-        format: resolved.path.split("?")[0]!.endsWith(".jsonl") ? "jsonl" : "json",
+        format: followFormat(resolved.path),
         errorHints: { ...RUN_ERROR_HINTS, CURSOR_EXPIRED: EVENTS_CURSOR_EXPIRED_HINT },
       });
     }

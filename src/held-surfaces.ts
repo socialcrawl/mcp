@@ -25,6 +25,14 @@ export const HELD_CONTACT_WALK_ENDPOINTS: ReadonlySet<string> = new Set([
   "pillar/page",
 ]);
 
+/**
+ * Live endpoints whose text names the contact shape without being the held
+ * walk, so no strip may touch them: `prism/profiles` `include=insights`
+ * (API-451, live 01/12/2026) says its contacts are "shaped as
+ * `author.ext.contacts[]`", and the skills repo's sentence strip removed it.
+ */
+export const UNTOUCHED_ENDPOINTS: ReadonlySet<string> = new Set(["prism/profiles"]);
+
 const HELD_PARAMS = new Set(["roles", "min_confidence", "max_duration"]);
 const HELD_TOKEN = "contacts";
 /** A sentence that describes the contact walk. */
@@ -114,11 +122,19 @@ export function stripHeldRecipes<T>(recipes: T[]): T[] {
   return recipes.filter((r) => !/include=contacts|"include":"contacts"|\/v1\/listening/.test(JSON.stringify(r)));
 }
 
-/** Remove every held surface from a list of dump endpoints. Pure. */
-export function stripHeldSurfaces<T extends StrippableEndpoint>(endpoints: T[]): T[] {
+/**
+ * Remove every held surface from a list of dump endpoints. Pure. `held` is
+ * the contact-walk list (overridable for tests); an untouched endpoint is
+ * returned as it is whatever that list says.
+ */
+export function stripHeldSurfaces<T extends StrippableEndpoint>(
+  endpoints: T[],
+  held: ReadonlySet<string> = HELD_CONTACT_WALK_ENDPOINTS,
+): T[] {
   return endpoints.map((e) => {
     const id = `${e.platform}/${e.resource}`;
-    if (HELD_CONTACT_WALK_ENDPOINTS.has(id)) return stripContactWalk(e);
+    if (UNTOUCHED_ENDPOINTS.has(id)) return e;
+    if (held.has(id)) return stripContactWalk(e);
     if (e.platform === "prism" && e.resource.startsWith("jobs")) return stripJobCopy(e);
     return e;
   });

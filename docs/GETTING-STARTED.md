@@ -6,11 +6,11 @@ A step-by-step guide to using the SocialCrawl MCP server with your AI agent.
 
 ## What You Get
 
-Once installed, your AI agent gains 7 tools that let it interact with 95 platforms and 820 endpoints — social media, commerce, marketplaces & product reviews, retail (Amazon, Walmart, Target, Home Depot, eBay, Klarna, AliExpress, Etsy, Sephora, H&M, Kohl's, Wayfair, Gumtree, Google Shopping), app stores, places, travel & local (Tripadvisor, Yelp, Google Business), business & software reputation (Trustpilot, G2), jobs & salaries, markets & finance, US congressional trading disclosures, on-page SEO audits, web research, full web scraping & browser automation, prediction markets, Google News/Trends, Korean search, cross-platform Prism composites, and a universal meta-search:
+Once installed, your AI agent gains 7 tools that let it interact with 95 platforms and 827 endpoints — social media, commerce, marketplaces & product reviews, retail (Amazon, Walmart, Target, Home Depot, eBay, Klarna, AliExpress, Etsy, Sephora, H&M, Kohl's, Wayfair, Gumtree, Google Shopping), app stores, places, travel & local (Tripadvisor, Yelp, Google Business), business & software reputation (Trustpilot, G2), jobs & salaries, markets & finance, US congressional trading disclosures, on-page SEO audits, web research, full web scraping & browser automation, prediction markets, Google News/Trends, Korean search, cross-platform Prism composites, and a universal meta-search:
 
 - **Find** the right endpoint for a task in plain words (`socialcrawl_find`), and read what it needs and what it returns before calling (`socialcrawl_endpoint`)
 - **Fetch** profiles, posts, comments, search results, trending content, products, reviews, apps, places, analytics, and Prism composites
-- **Price** any call or plan before making it (`socialcrawl_estimate`) — the tier ladder, flat overrides, and the real min-max band for the 206 metered endpoints, with the rule that decides where inside the band you land
+- **Price** any call or plan before making it (`socialcrawl_estimate`) — the tier ladder, flat overrides, and the real min-max band for the 214 metered endpoints, with the rule that decides where inside the band you land
 - **Read** detailed API documentation on demand — authentication, credits, pricing, errors, idempotency, pagination, caching, response schema, and rate limits
 - **Collect** many pages in one call with a credit budget — `socialcrawl_collect` walks a paged endpoint until you have N unique rows and hands back a link to the full file
 - **Check** your credit balance, or read the itemised ledger to see exactly what any past request charged and refunded
@@ -327,7 +327,7 @@ The arguments are checked against each area's rules before anything is sent, so 
 
 Every API request costs credits, billed one of three ways.
 
-**Ladder** — the tier rate, charged per request. This covers 537 of the 820 endpoints.
+**Ladder** — the tier rate, charged per request. This covers 535 of the 827 endpoints.
 
 | Tier | Cost | What it covers |
 |------|------|----------------|

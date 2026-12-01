@@ -63,7 +63,7 @@ export const PLATFORMS: Platform[] = [
   {
     slug: "facebook",
     name: "Facebook",
-    endpointCount: 34,
+    endpointCount: 35,
     social: true,
     category: "major",
     description:
@@ -162,7 +162,7 @@ export const PLATFORMS: Platform[] = [
   {
     slug: "tiktokshop",
     name: "TikTok Shop",
-    endpointCount: 6,
+    endpointCount: 11,
     social: true,
     category: "commerce",
     description:
@@ -224,7 +224,7 @@ export const PLATFORMS: Platform[] = [
   {
     slug: "google_trends",
     name: "Google Trends",
-    endpointCount: 3,
+    endpointCount: 4,
     social: false,
     description:
       "Google Trends interest data — `explore` returns interest-over-time (and optional geo/related breakdowns) for one or more terms; `rising` returns breakout/rising related queries for a term; `trending` returns Trending Now for a location, filtered by hour window, category, status and sort. Multi-source with automatic fallback.",
