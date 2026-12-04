@@ -191,7 +191,7 @@ function buildEndpointBlock(e: Endpoint): string {
   if (e.emptyOn404) {
     notes.push("Empty is not an error: an upstream 404 returns 200 `{items: []}` with the credit refunded.");
   }
-  if (e.upstream.fallbackKinds && e.upstream.fallbackKinds.length > 0) {
+  if (e.multiSource) {
     notes.push(
       "Reliability: multi-source with automatic fallback; charged once.",
     );

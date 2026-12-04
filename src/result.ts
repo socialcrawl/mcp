@@ -111,7 +111,7 @@ export function errorFromText(text: string): Json {
     const line = body.find((l) => l.startsWith(`${key}: `));
     return line ? line.slice(key.length + 2).trim() : undefined;
   };
-  const isMeta = (l: string): boolean => /^(reason|did_you_mean|request_id|status|error_code|retry_after_s): /.test(l);
+  const isMeta = (l: string): boolean => /^(reason|did_you_mean|next_step|request_id|status|error_code|retry_after_s): /.test(l);
   const messageLines: string[] = [];
   for (const l of body) {
     if (isMeta(l) || l.trim() === "") break;
@@ -152,7 +152,9 @@ export function errorFromText(text: string): Json {
     retryable,
     reason: meta("reason") ?? first,
   };
-  const fix = FIXES[code];
+  // The server's own next step outranks the generic fix: a team member's 402
+  // says to ask the owner, where the generic one would say to top up (API-480).
+  const fix = meta("next_step") ?? FIXES[code];
   if (fix) out.fix = fix;
   if (suggestions.length > 0) out.did_you_mean = suggestions;
   const requestId = meta("request_id");

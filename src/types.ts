@@ -100,13 +100,6 @@ export interface CacheInfo {
   ttlSeconds: number;
 }
 
-export interface UpstreamInfo {
-  /** Dispatch strategy (`scrapecreators` is the default proxy). */
-  kind: string;
-  /** Ordered fallback sources tried when the primary fails or returns empty. */
-  fallbackKinds?: string[];
-}
-
 /**
  * One opt-in row-join lane declared on an endpoint (the backend's "hydration
  * engine", `packages/social-api/src/hydrate-list.ts`).
@@ -298,7 +291,8 @@ export interface Endpoint {
   /** Upstream 404 means "zero items": coerced to 200 `{items:[]}` + refund. */
   emptyOn404?: boolean;
   cache: CacheInfo;
-  upstream: UpstreamInfo;
+  /** True when another source takes over if the first fails or returns empty (charged once). */
+  multiSource?: boolean;
   /** `prism` marks a server-side composite that fans out across many legs. */
   family?: string;
   /** Human action name for UI surfaces (e.g. "Cancel Job"). */

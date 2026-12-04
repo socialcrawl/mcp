@@ -125,6 +125,22 @@ export async function checkBalanceStructured(
   return format(header, response, view, ctx);
 }
 
+/**
+ * API-479: on a member of a team, `balance` is the team's spendable balance and
+ * credits are added by the team's owner, so say so before the agent offers a
+ * top-up. A personal account gets no line.
+ */
+function teamLine(parsed: Record<string, unknown>): string {
+  const data = parsed.data as { billing?: { source?: unknown; team?: { name?: unknown } | null; own_balance_set_aside?: unknown } } | undefined;
+  const billing = data?.billing;
+  if (billing?.source !== "team") return "";
+  const name = typeof billing.team?.name === "string" && billing.team.name ? `team ${billing.team.name}` : "the team";
+  const aside = typeof billing.own_balance_set_aside === "number" && billing.own_balance_set_aside > 0
+    ? ` Your own ${billing.own_balance_set_aside} credits are set aside while the team pays.`
+    : "";
+  return `**Paid by:** ${name}. \`balance\` is what the team can spend; credits are added by the team's owner, not bought by a member.${aside}\n`;
+}
+
 function format(header: string, response: string, view: "balance" | "transactions" | "usage", ctx: ApiContext): ToolOutput {
   if (/^Error(?::| \(\d+\):)/.test(response)) {
     const text = `${header}${response}`;
@@ -136,7 +152,7 @@ function format(header: string, response: string, view: "balance" | "transaction
     const spent = sessionTotal(ctx.apiKey);
     const structured = { ok: true, view, ...env, credits: { ...(env.credits as Record<string, unknown>), session_total: spent } };
     return {
-      text: `${header}**Session spend:** ${spent} credits through this server since it started.\n**Result:** ${summaryLine(structured)}\n\n\`\`\`json\n${JSON.stringify(parsed)}\n\`\`\``,
+      text: `${header}${view === "balance" ? teamLine(parsed) : ""}**Session spend:** ${spent} credits through this server since it started.\n**Result:** ${summaryLine(structured)}\n\n\`\`\`json\n${JSON.stringify(parsed)}\n\`\`\``,
       structured,
     };
   } catch {

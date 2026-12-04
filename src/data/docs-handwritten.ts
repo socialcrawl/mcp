@@ -197,7 +197,11 @@ Successful responses may include an optional \`data._warnings\` string array —
 
 ## Insufficient credits
 
-Out of credits returns \`INSUFFICIENT_CREDITS\` (402) with \`credits_remaining: 0\`. A per-key spending cap returns \`KEY_BUDGET_EXCEEDED\` (402) instead — a different fix (raise the key's cap, don't top up). Neither is retryable; waiting does not clear them.`,
+Out of credits returns \`INSUFFICIENT_CREDITS\` (402) with \`credits_remaining: 0\`. A per-key spending cap returns \`KEY_BUDGET_EXCEEDED\` (402) instead, and its fix is different: raise the key's cap, don't top up. Neither is retryable; waiting does not clear them.
+
+## Team billing
+
+\`GET /v1/credits/balance\` and \`GET /v1/keys/current\` carry \`data.billing\`: \`source\` (\`personal\` or \`team\`), \`team\` (\`id\`, \`name\`, \`role\`, or null), \`own_balance_set_aside\` and \`auto_recharge.enabled\`. For a member of a team, \`balance\` and every \`credits_remaining\` are what the team can spend. A member's 402 keeps the code \`INSUFFICIENT_CREDITS\` but carries no \`checkout_url\`, no \`top_up_url\` and no pack: \`error.details.billing.credits_added_by\` names who adds credits and \`next_step\` says to ask the team's owner, so relay that and never offer a top-up. When the team balance is not available to that member, \`credits_added_by\` is null and \`next_step\` says that leaving the team returns them to their own balance. An account with no team reads \`source: "personal"\` and nothing else changes.`,
 
   errors: `# SocialCrawl API — Errors
 

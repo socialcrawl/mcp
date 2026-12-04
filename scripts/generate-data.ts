@@ -90,6 +90,7 @@ interface DumpEndpoint {
   collectUntilN?: string;
   emptyOn404?: boolean;
   cache: { category: string; ttlSeconds: number };
+  /** Opaque source labels (`primary`, `fallback-1`, ...); only the fallback count is read. */
   upstream: { kind: string; fallbackKinds?: string[] };
   family?: string;
   actionLabel?: string;
@@ -609,13 +610,9 @@ function renderEndpoint(e: DumpEndpoint): string {
   lines.push(
     `    cache: { category: ${str(e.cache.category)}, ttlSeconds: ${e.cache.ttlSeconds} },`,
   );
-  const upstreamParts = [`kind: ${str(e.upstream.kind)}`];
-  if (e.upstream.fallbackKinds && e.upstream.fallbackKinds.length > 0) {
-    upstreamParts.push(
-      `fallbackKinds: [${e.upstream.fallbackKinds.map(str).join(", ")}]`,
-    );
-  }
-  lines.push(`    upstream: { ${upstreamParts.join(", ")} },`);
+  // MCP-14: never write a dispatch id into the published package, only whether a
+  // fallback source exists (the "Reliability" note reads it).
+  if ((e.upstream.fallbackKinds?.length ?? 0) > 0) lines.push("    multiSource: true,");
 
   if (e.family) lines.push(`    family: ${str(e.family)},`);
   if (e.actionLabel) lines.push(`    actionLabel: ${str(e.actionLabel)},`);

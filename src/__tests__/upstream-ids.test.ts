@@ -1,4 +1,7 @@
 import { describe, it, expect } from "vitest";
+import { readFileSync, readdirSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createServer } from "../server.js";
@@ -8,22 +11,39 @@ import { endpointStructured } from "../tools/endpoint.js";
 import { findBanned } from "../resources/supplier-tokens.js";
 
 /**
- * The registry data carries upstream dispatch ids (`upstream.kind`, `fallbackKinds`,
- * e.g. dfs-* and apify-*). They are for routing inside the API; no agent-facing
- * output may repeat one. (Plain names such as tavily or github are public platform
- * names; the supplier names themselves are held by the opacity tests.)
+ * MCP-14 (04/12/2026): the API's dispatch ids (`dfs-*`, `apify-*`, `rapidapi-*`)
+ * name its suppliers, so neither the published package nor the dump committed to
+ * this public repo carries one. The dump holds opaque source labels and the bundled
+ * data keeps only `multiSource`. (Plain names such as tavily or github are public
+ * platform names; the supplier names themselves are held by the opacity tests too.)
  */
-const ids = [...new Set(ENDPOINTS.flatMap((e) => [e.upstream.kind, ...(e.upstream.fallbackKinds ?? [])]))].filter((k) => /[-\d]/.test(k) && k.length >= 4);
-
-function leaks(text: string): string[] {
-  const lower = text.toLowerCase();
-  return ids.filter((id) => lower.includes(id.toLowerCase()));
-}
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const DISPATCH_ID = /\b(?:dfs|apify|rapidapi)-[a-z]/i;
 
 describe("upstream dispatch ids never reach an agent", () => {
-  it("there are dispatch ids to look for, including dfs-* and apify-*", () => {
-    expect(ids.some((i) => i.startsWith("dfs-"))).toBe(true);
-    expect(ids.some((i) => i.startsWith("apify-"))).toBe(true);
+  it("the bundled data names no supplier and no dispatch id", () => {
+    const dir = join(ROOT, "src/data");
+    const files = readdirSync(dir).filter((f) => f.endsWith(".ts"));
+    expect(files.length).toBeGreaterThan(5);
+    for (const f of files) {
+      const text = readFileSync(join(dir, f), "utf8");
+      expect(findBanned(text), f).toBeUndefined();
+      expect(DISPATCH_ID.exec(text)?.[0], f).toBeUndefined();
+    }
+  });
+
+  it("the committed registry dump carries opaque source labels only", () => {
+    const dump = JSON.parse(readFileSync(join(ROOT, "registry-dump.json"), "utf8")) as {
+      endpoints: { upstream: { kind: string; fallbackKinds?: string[] } }[];
+    };
+    expect(findBanned(JSON.stringify(dump.endpoints.map((e) => e.upstream)))).toBeUndefined();
+    for (const e of dump.endpoints) {
+      expect(e.upstream.kind).toBe("primary");
+      for (const [i, k] of (e.upstream.fallbackKinds ?? []).entries()) expect(k).toBe(`fallback-${i + 1}`);
+    }
+    const multi = dump.endpoints.filter((e) => (e.upstream.fallbackKinds?.length ?? 0) > 0).length;
+    expect(multi).toBeGreaterThan(0);
+    expect(ENDPOINTS.filter((e) => e.multiSource).length).toBe(multi);
   });
 
   it("every resource, template read, prompt and endpoint tool output is free of them", async () => {
@@ -34,7 +54,8 @@ describe("upstream dispatch ids never reach an agent", () => {
     await client.connect(a);
     const found: string[] = [];
     const check = (where: string, text: string): void => {
-      for (const id of leaks(text)) found.push(`${where}: ${id}`);
+      const id = DISPATCH_ID.exec(text)?.[0];
+      if (id) found.push(`${where}: ${id}`);
       const banned = findBanned(text);
       if (banned) found.push(`${where}: banned ${banned}`);
     };

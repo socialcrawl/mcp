@@ -21,6 +21,18 @@ export const SUPPLIER_TOKENS = [
   "bright data",
   "yourhomedepot",
   "hikerapi",
+  // Synced with the codebase list on 04/12/2026 (MCP-14).
+  "rocketapi",
+  "fetchlayer",
+  "anyapi",
+  "twitterapi",
+  "litescrape",
+  "lurkapi",
+  "steadyfetch",
+  "scraptik",
+  "importyeti",
+  "bridgly",
+  "hasdata",
   // Hacker News search's provider (codebase-40 ruling, 29/11/2026).
   "algolia",
 ] as const;
@@ -33,5 +45,7 @@ export function findBanned(text: string): string | undefined {
   for (const t of SUPPLIER_TOKENS) if (lower.includes(t)) return t;
   for (const t of INTERNAL_TOKENS) if (text.includes(t)) return t;
   if (/\bDFS\b/.test(text)) return "DFS";
+  // Whole word only: a substring match would hit every "fetching".
+  if (/\bfetchin\b/i.test(text)) return "fetchin";
   return undefined;
 }

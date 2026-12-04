@@ -59,6 +59,33 @@ describe("socialcrawl_check_balance tool", () => {
     expect(result).toContain("0 credits");
   });
 
+  // API-479: for a member of a team, `balance` is what the team can spend and
+  // the member does not buy credits, so the header says who pays.
+  it("names the team that pays when billing.source is team", async () => {
+    const stub = (billing: unknown) =>
+      vi.stubGlobal("fetch", async () =>
+        new Response(
+          JSON.stringify({
+            success: true,
+            platform: "meta",
+            endpoint: "/v1/credits/balance",
+            data: { balance: 5200, recent_deductions: 3, billing },
+            credits_used: 0,
+            credits_remaining: 5200,
+          }),
+          { status: 200 },
+        ),
+      );
+    stub({ source: "team", team: { id: "org_8Hq2", name: "Northwind", role: "member" }, own_balance_set_aside: 1240, auto_recharge: { enabled: true } });
+    const team = await checkBalance(ctx);
+    expect(team).toContain("team Northwind");
+    expect(team).toContain("what the team can spend");
+    expect(team).toContain("1240");
+
+    stub({ source: "personal", team: null, own_balance_set_aside: 0, auto_recharge: { enabled: false } });
+    expect(await checkBalance(ctx)).not.toContain("**Paid by:**");
+  });
+
   it("propagates 401 errors with the Invalid API key message", async () => {
     vi.stubGlobal("fetch", async () =>
       new Response(

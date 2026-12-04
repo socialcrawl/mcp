@@ -317,7 +317,13 @@ interface ParsedError {
     type?: string;
     message?: string;
     doc_url?: string;
-    details?: { reason?: unknown; did_you_mean?: unknown };
+    details?: {
+      reason?: unknown;
+      did_you_mean?: unknown;
+      next_step?: unknown;
+      /** API-480: a team member's 402 says the team pays (`source: "team"`). */
+      billing?: { source?: unknown };
+    };
   };
   credits_remaining?: number;
   request_id?: unknown;
@@ -354,12 +360,21 @@ export function formatHttpError(
   if (reason) lines.push(`reason: ${reason}`);
   const suggestion = nonEmptyString(parsed?.error?.details?.did_you_mean);
   if (suggestion) lines.push(`did_you_mean: ${suggestion}`);
+  // A team member's 402 has no top-up link; its next step (ask the owner, or
+  // leave the team) is the whole remedy, so it travels with the error.
+  const nextStep = isTeamRefusal(status, parsed) ? nonEmptyString(parsed?.error?.details?.next_step) : undefined;
+  if (nextStep) lines.push(`next_step: ${nextStep}`);
   if (requestId) lines.push(`request_id: ${requestId}`);
   // Machine-readable tail: the structured error result reads these lines.
   if (retryAfterS !== undefined) lines.push(`retry_after_s: ${retryAfterS}`);
   lines.push(`status: ${status}`);
   if (parsed?.error?.type) lines.push(`error_code: ${parsed.error.type}`);
   return lines.join("\n");
+}
+
+/** A 402 refused because the team that pays for this member is out of credits (API-480). */
+function isTeamRefusal(status: number, parsed: ParsedError | null): boolean {
+  return status === 402 && parsed?.error?.details?.billing?.source === "team";
 }
 
 function nonEmptyString(value: unknown): string | undefined {
@@ -392,6 +407,11 @@ function describeHttpError(
       // not clear it, so this one must not point at billing.
       if (errorType === "KEY_BUDGET_EXCEEDED") {
         return `Error: ${serverMessage ?? "This API key has spent its per-key credit limit. Raise the key's limit in the dashboard; topping up will not clear it."}`;
+      }
+      // A team member buys no credits: the server's message names who adds
+      // them, and pointing at billing would send them to a page they cannot use.
+      if (isTeamRefusal(status, parsed)) {
+        return `Error: ${serverMessage ?? "The team balance is too low for this request. Ask the team's owner to add credits."}`;
       }
       return `Error: Insufficient credits (${parsed?.credits_remaining ?? 0} remaining). ${said}Top up at socialcrawl.dev/dashboard/billing.`;
     case 400:

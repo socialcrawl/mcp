@@ -416,6 +416,56 @@ describe("formatHttpError keeps the server's message, reason and request_id", ()
     expect(out).toContain("request_id: req-402stu");
   });
 
+  // API-480: a team member does not buy credits, so their 402 carries no top-up
+  // link and names who adds credits; the MCP must not add its own "Top up".
+  it("402 for a team member: relays who adds credits and the next step, never says top up", () => {
+    const out = formatHttpError(
+      402,
+      envelope(
+        {
+          type: "INSUFFICIENT_CREDITS",
+          message:
+            "Your account has 0 credits remaining. This endpoint requires 1 credits. The team balance is too low for this request. Credits for this team are added by Dana Whitfield; ask them to add credits.",
+          status: 402,
+          details: {
+            reason: "balance_too_low",
+            billing: { source: "team", team: { name: "Northwind" }, credits_added_by: "Dana Whitfield" },
+            next_step: "Ask the team's owner to add credits, then send the request again.",
+          },
+        },
+        "req-402team",
+      ),
+      opts,
+    );
+    expect(out.startsWith("Error:")).toBe(true);
+    expect(out).toContain("added by Dana Whitfield");
+    expect(out).toContain("next_step: Ask the team's owner to add credits, then send the request again.");
+    expect(out).not.toMatch(/top up/i);
+    expect(out).not.toContain("dashboard/billing");
+    expect(out).toContain("request_id: req-402team");
+  });
+
+  it("402 for a team member whose team balance is not available: relays the leave-the-team step", () => {
+    const out = formatHttpError(
+      402,
+      envelope(
+        {
+          type: "INSUFFICIENT_CREDITS",
+          message: "The team balance is not available for this request. If you leave the team on the Team page, your next call is paid from your own balance.",
+          status: 402,
+          details: {
+            billing: { source: "team", team: { name: "Northwind" }, credits_added_by: null },
+            next_step: "Leave the team on the Team page to use your own balance, then send the request again.",
+          },
+        },
+        "req-402leave",
+      ),
+      opts,
+    );
+    expect(out).toContain("next_step: Leave the team on the Team page");
+    expect(out).not.toMatch(/top up/i);
+  });
+
   it("400: appends the request_id to the validation message", () => {
     const out = formatHttpError(
       400,

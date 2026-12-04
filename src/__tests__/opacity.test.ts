@@ -64,7 +64,7 @@ describe("vendor neutrality", () => {
   });
 
   it("states reliability vendor-neutrally where an endpoint has fallbacks", () => {
-    const multi = ENDPOINTS.find((e) => (e.upstream.fallbackKinds?.length ?? 0) > 0)!;
+    const multi = ENDPOINTS.find((e) => e.multiSource)!;
     expect(multi).toBeTruthy();
     const out = listEndpoints({ platform: multi.platform, detail: "full" });
     expect(out).toContain("Reliability:");

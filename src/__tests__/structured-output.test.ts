@@ -133,6 +133,23 @@ const FIXTURES: Fixture[] = [
     },
   },
   {
+    // API-480: a team member cannot top up; the fix is the server's next step.
+    name: "402 for a team member (youtube/video)",
+    platform: "youtube", resource: "video", status: 402,
+    payload: errEnv("INSUFFICIENT_CREDITS", "The team balance is too low for this request. Credits for this team are added by Dana Whitfield; ask them to add credits.", 402, {
+      details: {
+        reason: "balance_too_low",
+        billing: { source: "team", team: { name: "Northwind" }, credits_added_by: "Dana Whitfield" },
+        next_step: "Ask the team's owner to add credits, then send the request again.",
+      },
+    }),
+    check: (sc) => {
+      expect(sc).toMatchObject({ ok: false, code: "INSUFFICIENT_CREDITS", retryable: false, reason: "balance_too_low" });
+      expect(sc.fix).toBe("Ask the team's owner to add credits, then send the request again.");
+      expect(JSON.stringify(sc)).not.toMatch(/top up/i);
+    },
+  },
+  {
     name: "400 with did_you_mean (tiktok/search)",
     platform: "tiktok", resource: "search", status: 400,
     payload: errEnv("VALIDATION_ERROR", "Invalid `region`: use an ISO code.", 400, {

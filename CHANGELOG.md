@@ -4,6 +4,26 @@ All notable changes to `socialcrawl-mcp` are documented here. The format
 loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.1] - 2026-12-04
+
+Closes the rows 2.7.0 left owed (UPGRADE-LOG API-469, API-477, API-479, API-480), on the same registry `d43ece429e2f` and 831 endpoints. Each row was live before this release, checked on production on 04/12/2026.
+
+### Fixed
+
+- **A team member's 402 no longer says "Top up".** A member does not buy credits, so the API's 402 names who adds them for the team (`error.details.billing.credits_added_by`) and carries no top-up link (API-480). The server's text said "Top up at socialcrawl.dev/dashboard/billing" on top of that, and the structured `fix` said the same. Both now relay the API's `next_step` (ask the team's owner, or leave the team when its balance is not available), and the error text carries a `next_step:` line.
+- **`author.verified` on `tiktok/search/users`** is described as it has been served since 01/12/2026: true for the personal or the organisation badge, false for an empty badge field, null when the row carries no badge field (API-469). It said the API writes false when no label is present.
+
+### Added
+
+- **Who pays, on the balance.** `socialcrawl_account` balance (and `socialcrawl_check_balance`) adds a "Paid by" line when `data.billing.source` is `team`: the team's name, that `balance` is what the team can spend, and the member's own credits set aside (API-479). The `credits` docs topic gains a "Team billing" section on `data.billing` and the member's 402.
+- **`data.attached.posts_expired`** on a discover run's `attach_stored_only` resume: a page whose stored rows have expired is counted there and left as it was, never written as a post with no comments (API-477, in the discover runs docs).
+
+### Changed
+
+- **No supplier names in the package or the repo (MCP-14).** The bundled endpoint data no longer carries the API's dispatch ids, which named its suppliers; it keeps one flag, `multiSource`, the only thing the server read from them (the "Reliability: multi-source" note). `registry-dump.json` carries opaque labels (`primary`, `fallback-1`, ...). The supplier word list matches the backend's again (11 names added), and a test scans every bundled data file and the dump for supplier names and dispatch ids.
+
+Upgrade-log cursor: API-520 (open: API-027 held, API-063 decide, API-074 held, API-489 to API-492 decide).
+
 ## [2.7.0] - 2026-12-04
 
 Re-synced with the backend registry (UPGRADE-LOG API-476 to API-520, registry `d43ece429e2f`, the fingerprint production serves on 04/12/2026; rows deployed 01/12/2026 to 04/12/2026 in `a65522401`, `0dccc67da`, `d16e6776e`, `917750c5e`, `245db0ab4`, `24fcf2557` and `4b73a43e3`): 95 platforms / 827 → **831 endpoints**.
@@ -32,7 +52,7 @@ Re-synced with the backend registry (UPGRADE-LOG API-476 to API-520, registry `d
 - Four new tool titles for the tender endpoints. The pricing and validation tests that used `instagram/profile` as a plain 1-credit example use `youtube/channel` and `threads/profile`, since `instagram/profile` is metered now.
 - 18 corpus samples fail the sample gate and ship without a sample (`--exclude-flagged`): the same 15 as in 2.6.0, plus `twitter/community/members`, `twitter/community/moderators` and `twitter/list/followers` (an unredacted `country_name`). Their endpoints work; the corpus redactor needs the fix.
 
-Upgrade-log cursor: API-520 (open: API-027 held, API-063 decide, API-074 held, API-469 owed, API-477, API-479, API-480, API-489 to API-492 decide, API-517 not deployed).
+Upgrade-log cursor: API-520 (open: API-027 held, API-063 decide, API-074 held, API-469 owed, API-477, API-479, API-480, API-489 to API-492 decide). API-517 went live in `4b73a43e3` during this sync and its text is in this release; an earlier version of this line said it was not deployed.
 
 ## [2.6.0] - 2026-12-01
 

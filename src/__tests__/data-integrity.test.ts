@@ -95,7 +95,6 @@ describe("Endpoint data integrity", () => {
       expect(endpoint.summary).toBeTruthy();
       expect(endpoint.cache.category).toBeTruthy();
       expect(endpoint.cache.ttlSeconds).toBeGreaterThanOrEqual(0);
-      expect(endpoint.upstream.kind).toBeTruthy();
     }
   });
 
