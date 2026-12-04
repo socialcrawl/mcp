@@ -21,10 +21,10 @@ const opt = (e: Endpoint, name: string) => e.optionalParams.find((o) => o.name =
 const fields = (p: string, r: string, m = "GET") => (outputsFor(ep(p, r, m))?.fields ?? []).map((f) => f.path);
 
 describe("batch 2: catalogue", () => {
-  it("is built from the deployed registry b7e3f9d86959 (batches 3 to 6 and the brand-report wave on top of 01d183555365): 827 endpoints", () => {
-    expect(REGISTRY_FINGERPRINT.slice(0, 12)).toBe("b7e3f9d86959");
-    expect(REGISTRY_STATS.totalEndpoints).toBe(827);
-    expect(ENDPOINTS).toHaveLength(827);
+  it("is built from the deployed registry d43ece429e2f (batches 3 to 6 and the brand-report wave on top of 01d183555365): 831 endpoints", () => {
+    expect(REGISTRY_FINGERPRINT.slice(0, 12)).toBe("d43ece429e2f");
+    expect(REGISTRY_STATS.totalEndpoints).toBe(831);
+    expect(ENDPOINTS).toHaveLength(831);
   });
 });
 

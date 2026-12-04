@@ -11,7 +11,8 @@ import {
 
 describe("pricing helpers", () => {
   it("quotes a ladder endpoint at its tier rate", () => {
-    expect(formatCost(findEndpoint("instagram", "profile")!.pricing)).toBe("1cr (standard)");
+    // instagram/profile is metered 1 to 2 since include=posts (API-506); youtube/channel is still a plain ladder lane.
+    expect(formatCost(findEndpoint("youtube", "channel")!.pricing)).toBe("1cr (standard)");
   });
 
   it("quotes a flat override without pretending it is the tier rate", () => {
@@ -109,7 +110,7 @@ describe("socialcrawl_pricing endpoint detail", () => {
   });
 
   it("explains a plain ladder endpoint and its free cache window", () => {
-    const out = pricing({ action: "endpoint", platform: "instagram", resource: "profile" });
+    const out = pricing({ action: "endpoint", platform: "youtube", resource: "channel" });
     expect(out).toContain("ladder rate");
     expect(out).toContain("0 credits");
   });

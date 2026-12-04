@@ -91,12 +91,13 @@ describe("socialcrawl_request local validation", () => {
 
   it("lets a valid call through and reports the price", async () => {
     const url = okFetch();
+    // instagram/profile is metered 1 to 2 since include=posts (API-506); threads/profile is a plain 1-credit lane.
     const out = await request(ctx, {
-      platform: "instagram",
+      platform: "threads",
       resource: "profile",
-      params: { handle: "charlidamelio" },
+      params: { handle: "zuck" },
     });
-    expect(url()).toContain("handle=charlidamelio");
+    expect(url()).toContain("handle=zuck");
     expect(out).toContain("**Price:** 1cr (standard)");
   });
 

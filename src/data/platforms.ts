@@ -847,7 +847,7 @@ export const PLATFORMS: Platform[] = [
   {
     slug: "economy",
     name: "Economy",
-    endpointCount: 5,
+    endpointCount: 9,
     social: false,
     category: "utility",
     description:

@@ -76,6 +76,35 @@ describe("socialcrawl_monitors tool", () => {
     expect(body.cadence).toEqual({ cron: "0 9 * * 1" });
   });
 
+  // API-514 (DR-MN-03, 04/12/2026): a cron is read in an IANA time zone.
+  it("create sends a timezone with a cron cadence", async () => {
+    const get = stubFetch(201, { monitor: { id: "mon_3" } });
+    await monitors(ctx, {
+      action: "create",
+      recipe: "tiktok/profile",
+      cadence: "0 6-18/2 * * 1-5",
+      timezone: "America/New_York",
+      webhook_url: "https://example.com/hook",
+    });
+    const body = JSON.parse(get().body!);
+    expect(body.cadence).toEqual({ cron: "0 6-18/2 * * 1-5", timezone: "America/New_York" });
+    expect(body).not.toHaveProperty("timezone");
+  });
+
+  it("create refuses a timezone with a preset cadence, without calling the API", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const result = await monitors(ctx, {
+      action: "create",
+      recipe: "tiktok/profile",
+      cadence: "daily",
+      timezone: "Europe/London",
+      webhook_url: "https://example.com/hook",
+    });
+    expect(result).toContain("`timezone` applies only to a cron");
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   it("create rejects an unknown recipe locally without calling the API", async () => {
     let called = false;
     vi.stubGlobal("fetch", async () => {
@@ -227,6 +256,39 @@ describe("track monitors (numbers only)", () => {
       { metric: "rows_new", op: "gt", value: 0 },
       { metric: "items[].post.engagement.views", op: "pct_change_gt", value: 50, window: "1d" },
     ]);
+  });
+
+  it("sends webhook_format chat with track and webhook_rows new (API-520)", async () => {
+    const get = stubFetch(201, { monitor: { id: "mon_chat" } });
+    await monitors(ctx, {
+      action: "create",
+      recipe: "tiktok/profile/videos",
+      params: { handle: "khaby.lame" },
+      cadence: "daily",
+      webhook_url: "https://hooks.slack.com/services/T000/B000/XXXX",
+      track: { metrics: ["items[].post.engagement.views"], row_key: "post.id" },
+      webhook_format: "chat",
+      webhook_rows: "new",
+    });
+    const body = JSON.parse(get().body!);
+    expect(body.webhook_format).toBe("chat");
+    expect(body.webhook_rows).toBe("new");
+    expect(body.track.row_key).toBe("post.id");
+  });
+
+  it("refuses webhook_format chat without track or webhook_rows new, without a round trip (API-520)", async () => {
+    const spy = vi.fn();
+    vi.stubGlobal("fetch", spy);
+    const base = {
+      action: "create" as const,
+      recipe: "tiktok/profile/videos",
+      cadence: "daily",
+      webhook_url: "https://hooks.slack.com/services/T000/B000/XXXX",
+      webhook_format: "chat" as const,
+    };
+    expect(await monitors(ctx, { ...base, webhook_rows: "new" })).toContain("items[].<path>");
+    expect(await monitors(ctx, { ...base, track })).toContain('webhook_rows: "new"');
+    expect(spy).not.toHaveBeenCalled();
   });
 
   it("passes relative now-<N>h param tokens through for the API to resolve per run", async () => {
@@ -394,6 +456,7 @@ describe("the monitors docs topic", () => {
       "track",
       "webhook_format",
       "webhook_rows",
+      "webhook_format 'chat'",
       "rows_new",
       "now-<N>h",
       "include=numbers",

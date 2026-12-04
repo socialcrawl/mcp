@@ -47,6 +47,8 @@ export interface MonitorsParams {
   recipe?: string;
   params?: Record<string, unknown>;
   cadence?: string;
+  /** create: IANA zone a cron cadence is read in (API-514). Cron only. */
+  timezone?: string;
   webhook_url?: string;
   name?: string;
   alert_rules?: unknown[];
@@ -54,7 +56,7 @@ export interface MonitorsParams {
   output_schema?: Record<string, unknown>;
   webhook_secret?: string;
   track?: MonitorTrack;
-  webhook_format?: "full" | "rows";
+  webhook_format?: "full" | "rows" | "chat";
   webhook_rows?: "all" | "new";
   /** create/update/pause/resume: whole credits a month, 1-10,000,000; null (update) removes the cap. */
   max_credits_per_month?: number | null;
@@ -127,12 +129,20 @@ const INCLUDE_RE = /^(result|numbers)(,(result|numbers))?$/;
  */
 const MONITOR_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
-/** Map the validated `cadence` string to the API's union (preset | {cron}). */
-function toCadence(cadence: string): "hourly" | "daily" | "weekly" | { cron: string } {
+const PRESET_CADENCES = new Set(["hourly", "daily", "weekly"]);
+
+/**
+ * Map the validated `cadence` string to the API's union (preset | {cron}).
+ * API-514: a cron carries the optional IANA `timezone` it is read in.
+ */
+function toCadence(
+  cadence: string,
+  timezone?: string,
+): "hourly" | "daily" | "weekly" | { cron: string; timezone?: string } {
   if (cadence === "hourly" || cadence === "daily" || cadence === "weekly") {
     return cadence;
   }
-  return { cron: cadence };
+  return timezone ? { cron: cadence, timezone } : { cron: cadence };
 }
 
 function pruneQuery(q: Record<string, string | undefined>): Record<string, string> {
@@ -159,6 +169,9 @@ function validateCreate(input: MonitorsParams): string | null {
   }
   if (missing.length > 0) {
     return `Error: Missing required parameter(s) for create: ${missing.join(", ")}.`;
+  }
+  if (input.timezone && PRESET_CADENCES.has(input.cadence!)) {
+    return "Error: `timezone` applies only to a cron `cadence` (for example \"0 6-18/2 * * 1-5\" with \"America/New_York\"). Hourly, daily and weekly run from the time the monitor is created.";
   }
 
   // The recipe must resolve to a registered GET endpoint. Prism composites are
@@ -217,6 +230,15 @@ function validateCreate(input: MonitorsParams): string | null {
   if (input.webhook_format === "rows" && !track) {
     return 'Error: `webhook_format: "rows"` needs `track`: the rows payload is built from the tracked numbers. Add track, or use webhook_format "full".';
   }
+  if (input.webhook_format === "chat") {
+    // API-520: chat posts each new row as a line of text, so it needs the new-rows store.
+    if (!track || !hasRowMetric) {
+      return "Error: `webhook_format: \"chat\"` posts each new row as a line in a chat channel, so it needs `track` with at least one 'items[].<path>' metric and a `row_key`, and `webhook_rows: \"new\"`.";
+    }
+    if (input.webhook_rows !== "new") {
+      return "Error: `webhook_format: \"chat\"` posts only the rows new since the previous run, so set `webhook_rows: \"new\"`.";
+    }
+  }
   if (input.webhook_rows === "new") {
     if (!track || !hasRowMetric) {
       return "Error: `webhook_rows: \"new\"` sends only the list rows that are new since the previous run, so it needs `track` with at least one 'items[].<path>' metric.";
@@ -254,7 +276,7 @@ export async function monitors(ctx: ApiContext, input: MonitorsParams, opts: { d
 
       const body: Record<string, unknown> = {
         recipe: input.recipe,
-        cadence: toCadence(input.cadence!),
+        cadence: toCadence(input.cadence!, input.timezone),
       };
       if (input.webhook_url) body.webhook_url = input.webhook_url;
       if (input.track) body.track = input.track;

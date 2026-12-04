@@ -4,6 +4,36 @@ All notable changes to `socialcrawl-mcp` are documented here. The format
 loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.0] - 2026-12-04
+
+Re-synced with the backend registry (UPGRADE-LOG API-476 to API-520, registry `d43ece429e2f`, the fingerprint production serves on 04/12/2026; rows deployed 01/12/2026 to 04/12/2026 in `a65522401`, `0dccc67da`, `d16e6776e`, `917750c5e`, `245db0ab4`, `24fcf2557` and `4b73a43e3`): 95 platforms / 827 → **831 endpoints**.
+
+### Added (API-481, API-482, API-504, API-505)
+
+- **Open tenders with the buyer's email address.** `economy/tenders` and `economy/tender` read World Bank procurement notices; `economy/us-tenders` and `economy/us-tender` read US federal contract opportunities. Each row carries the submission email address and the subject line the buyer asks for where the notice gives one. 1 credit a page or a notice; no match, or an unknown id, is free.
+
+### Added (API-503)
+
+- **Google Maps on the bulk review job.** `POST /v1/prism/reviews/bulk` takes `platform: "google_maps"`: up to 20,000 places a job as place_ids from `google/business/search`, cids or Google Maps place links, newest first, up to 100,000 reviews a place, one `languages` code for the text. 1 credit per started 4 pages of 20, so 1,000 reviews cost about 13 credits. Each item reports `reviews_listed` and `complete`. The hand-written bulk topic (`socialcrawl_manage` docs) names the new platform.
+
+### Added (API-506 to API-509)
+
+- `instagram/profile` `include=posts` (with `posts=1` to `12`), metered 1 to 2. `instagram/search/profiles` `include=profile`, `min_followers` / `max_followers` and `country`. `prism/comments` `since` / `until` and `data.window`. `prism/post-stats` Instagram rows carry `ext.facebook_views` and the other Facebook counts.
+
+### Added: monitors (API-502, API-514, API-520)
+
+- **`timezone`** on `socialcrawl_manage` monitors `create`: an IANA zone a cron `cadence` is read in, daylight saving included; an unknown zone is a free 400 `INVALID_TIMEZONE`. `runs_per_month` counts a cron's real runs.
+- **`webhook_format: "chat"`** posts each new row of a `track` monitor as one line of text to a Slack, Microsoft Teams, Google Chat or Discord incoming webhook.
+- Deliveries carry the Standard Webhooks headers `webhook-id`, `webhook-timestamp` and `webhook-signature` beside `x-socialcrawl-signature`.
+
+### Changed
+
+- Facebook: a private answer is checked against a second source before the 404, which carries `details.account_status`; a public page that cannot be read on the call, or an empty first page of posts, is a free 503 with `Retry-After: 15` (API-510 to API-512). LinkedIn: `profile/skills/endorsers` matches the named skill list again, and `profile/skills` rows carry `endorsements` (API-515, API-516). YouTube channel tabs return up to 50 rows a page (API-487); `facebook/search/videos` fills reel avatars (API-488); `reddit/search/comments` gives a plain `comment.ext.post_url` (API-494); `g2/reviews` adds `review.ext.updated_at` (API-496); the Discover 202 carries `progress.eta_basis` and `credits_remaining` (API-476).
+- Four new tool titles for the tender endpoints. The pricing and validation tests that used `instagram/profile` as a plain 1-credit example use `youtube/channel` and `threads/profile`, since `instagram/profile` is metered now.
+- 18 corpus samples fail the sample gate and ship without a sample (`--exclude-flagged`): the same 15 as in 2.6.0, plus `twitter/community/members`, `twitter/community/moderators` and `twitter/list/followers` (an unredacted `country_name`). Their endpoints work; the corpus redactor needs the fix.
+
+Upgrade-log cursor: API-520 (open: API-027 held, API-063 decide, API-074 held, API-469 owed, API-477, API-479, API-480, API-489 to API-492 decide, API-517 not deployed).
+
 ## [2.6.0] - 2026-12-01
 
 Re-synced with the backend registry (UPGRADE-LOG API-445 to API-475, registry `b7e3f9d86959` dumped from `971b197c3`; the rows deployed 30/11/2026 and 01/12/2026 in `e86e92d2d`, `61109109b`, `faf748395`, `1c269cd0d` and `000d86beb`): 95 platforms / 820 → **827 endpoints**.

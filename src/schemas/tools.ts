@@ -239,7 +239,15 @@ export const MonitorsInputSchema = z.object({
   cadence: z
     .string()
     .optional()
-    .describe("create: 'hourly', 'daily', 'weekly', or a cron expression (e.g., '0 9 * * 1')."),
+    .describe("create: 'hourly', 'daily', 'weekly', or a 5-field cron expression (e.g., '0 9 * * 1'). A cron is read in UTC unless `timezone` is set."),
+  timezone: z
+    .string()
+    .min(1)
+    .max(64)
+    .optional()
+    .describe(
+      "create: IANA time zone a cron `cadence` is read in, daylight saving included (e.g., 'America/New_York' with '0 6-18/2 * * 1-5' runs every 2 hours from 6am to 6pm New York time on weekdays). Cron only. An unknown zone is a free 400 INVALID_TIMEZONE.",
+    ),
   webhook_url: z
     .string()
     .optional()
@@ -290,9 +298,11 @@ export const MonitorsInputSchema = z.object({
       "create: a tracking monitor: the numbers to keep per row, e.g. { metrics: ['items[].post.engagement.views'] }. Needed for the rows_new alert; webhook_url becomes optional.",
     ),
   webhook_format: z
-    .enum(["full", "rows"])
+    .enum(["full", "rows", "chat"])
     .optional()
-    .describe("create: 'full' (default) or 'rows' (one flat line per row and metric; needs track). Needs webhook_url."),
+    .describe(
+      "create: 'full' (default), 'rows' (one flat line per row and metric; needs track) or 'chat' (posts each new row as one line of text into a Slack, Microsoft Teams, Google Chat or Discord incoming-webhook URL; needs track with an items[] metric and row_key, and webhook_rows 'new'; a chat URL with full or rows is a free 400). Needs webhook_url.",
+    ),
   webhook_rows: z
     .enum(["all", "new"])
     .optional()
