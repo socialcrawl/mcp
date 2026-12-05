@@ -21,8 +21,8 @@ const ep = (p: string, r: string, m = "GET"): Endpoint => {
 const param = (e: Endpoint, name: string) => [...e.params, ...e.optionalParams].find((o) => o.name === name);
 
 describe("API-442..444: catalogue", () => {
-  it("API-442 to API-444 were wording only; the fingerprint is now d43ece429e2f (batch 7 moved it)", () => {
-    expect(REGISTRY_FINGERPRINT.slice(0, 12)).toBe("d43ece429e2f");
+  it("API-442 to API-444 were wording only; the fingerprint is now 7378120cea0f (the 05/12/2026 sync moved it)", () => {
+    expect(REGISTRY_FINGERPRINT.slice(0, 12)).toBe("7378120cea0f");
   });
 });
 

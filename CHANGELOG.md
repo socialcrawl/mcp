@@ -4,6 +4,27 @@ All notable changes to `socialcrawl-mcp` are documented here. The format
 loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.2] - 2026-12-05
+
+Re-synced with the backend registry (UPGRADE-LOG API-521 to API-535, registry `7378120cea0f`, the fingerprint production serves on 05/12/2026; rows deployed 04/12/2026 to 05/12/2026, production `382de600e`): 95 platforms / 831 → **832 endpoints**.
+
+### Added
+
+- **`bluesky/post/comments`** (API-531): every reply under a Bluesky post in one call, up to 10 levels deep, as one list with `comment.parent_id` and `comment.ext.depth`, 1 credit. `bluesky/post` now points to it for replies; its text had promised a `replies` array the response never carried.
+- **`author_opted_out`** on Bluesky post and reply rows (API-532): true when the author asked apps not to show their posts to signed-out readers.
+- **`include=author` on `facebook/profile/posts`** (API-527): the Page's picture, vanity name and verified flag on its own rows, 1 more credit, refunded when the profile cannot be read; the price band is now 1 to 5 credits.
+
+### Changed
+
+- **Facebook page posts** (API-525, API-526, API-528): by `pageId`, a Page hidden from signed-out readers is a final free 404 `account_private`, and a Page with no posts a 200 with `empty_reason: no_matches`. The errors guide adds the posts 503's `error.details.reason`, `posts_not_read` or `posts_unconfirmed`.
+- **Web webhooks** (API-533): `web/crawl` and web monitors deliver their own signed events (`crawl.started`, `crawl.page`, `crawl.completed`; `monitor.check.completed`, `monitor.page`) with `x-socialcrawl-signature`. A receiver built on the old backend payload must change.
+- **Xiaohongshu** rows carry `post.ext.xsec_token`, and `post.url` keeps the token (API-524). **`instagram/following`** says a page is about 50 to 75 accounts, or about 200 in Instagram's larger view (API-534).
+- 18 corpus samples still fail the sample gate and ship without a sample (`--exclude-flagged`), the same 18 as in 2.7.0.
+
+Not MCP surface: API-521, 522, 523 (LinkedIn walk ends and time budget), 529, 530 and 535 (behaviour fixes with no text an agent reads).
+
+Upgrade-log cursor: API-535 (open: API-027 held, API-063 decide, API-074 held, API-489 to API-492 decide).
+
 ## [2.7.1] - 2026-12-04
 
 Closes the rows 2.7.0 left owed (UPGRADE-LOG API-469, API-477, API-479, API-480), on the same registry `d43ece429e2f` and 831 endpoints. Each row was live before this release, checked on production on 04/12/2026.

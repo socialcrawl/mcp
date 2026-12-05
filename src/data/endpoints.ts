@@ -200,7 +200,7 @@ export const ENDPOINTS: Endpoint[] = [
       { name: "allow_external_links", type: "boolean", description: "Follow links off the domain. Off by default, and easy to make expensive: `limit` is the only thing bounding it." },
       { name: "include_paths", type: "string", description: "CSV of URL path patterns to crawl, e.g. '/blog/.*,/docs/.*'. Everything else is skipped, which is the cheapest way to narrow a crawl." },
       { name: "exclude_paths", type: "string", description: "CSV of URL path patterns to skip, e.g. '/tag/.*'. Applied after include_paths." },
-      { name: "webhook_url", type: "string", description: "Optional URL the crawl backend calls directly with its own progress events. SocialCrawl does not sign or filter that callback, and its payload carries the backend's own job id, not your job_... id; poll GET /v1/web/jobs/{job_id} for the authoritative status." },
+      { name: "webhook_url", type: "string", description: "Optional https URL SocialCrawl POSTs the crawl's progress to: `crawl.started` once, `crawl.page` with the pages scraped since the last check (in order, at most 25 pages or 256 KB a delivery), then `crawl.completed` or `crawl.failed`. Each event carries your job_... id and is signed in the `x-socialcrawl-signature` header (`t=<unix>,v1=<hmac-sha256 hex of t.body>`) with the job's own secret, answered as `webhook.secret` on the job. One delivery per event; poll GET /v1/web/jobs/{job_id} for the authoritative status." },
       { name: "formats", type: "string", description: "CSV of output formats for each crawled page, e.g. 'markdown' (default) or 'markdown,html'." },
       { name: "goal", type: "string", description: "Optional. What you are looking for on the site, in your own words. SocialCrawl maps the site, scrapes the URLs that likely hold it (always at least two), and lists every skipped URL with p. Without this param the crawl follows links by depth only." },
     ],
@@ -413,7 +413,7 @@ export const ENDPOINTS: Endpoint[] = [
       { name: "schedule_text", type: "string", description: "Plain-language schedule, such as every 15 minutes." },
       { name: "schedule_cron", type: "string", description: "Cron schedule. Mutually exclusive with schedule_text." },
       { name: "timezone", type: "string", description: "IANA timezone for the schedule." },
-      { name: "webhook_url", type: "string", description: "Optional URL the monitoring backend calls directly with its own check payloads. SocialCrawl does not sign or deliver that callback, and the ids in it are the backend's own, not your wm_... id; read GET /v1/web/monitors/{monitor_id}/checks for the authoritative record." },
+      { name: "webhook_url", type: "string", description: "Optional https URL SocialCrawl POSTs to after each check it records: one `monitor.check.completed` event per check and, when a page changed, one `monitor.page` event with the judged changes. Each event carries your wm_... id and is signed in the `x-socialcrawl-signature` header (`t=<unix>,v1=<hmac-sha256 hex of t.body>`) with the monitor's own secret, answered as `webhook.secret` on the monitor. One delivery per event; GET /v1/web/monitors/{monitor_id}/checks stays the authoritative record." },
       { name: "query", type: "string", description: "Search query the monitor re-runs, used only when mode=search. On a scrape monitor the url is the target instead." },
       { name: "goal", type: "string", description: "Plain-language description of what a meaningful change looks like, used by the judge to decide whether a check is worth notifying about. A search monitor needs this unless judge_enabled is false." },
       { name: "retention_days", type: "integer", description: "How long to keep each check's captured result, 1 to 365 days. Older checks are dropped." },
@@ -3464,11 +3464,11 @@ export const ENDPOINTS: Endpoint[] = [
     oneOfGroups: [["handle", "user_id"]],
     creditTier: "advanced",
     creditCost: 5,
-    pricing: { cost: 5, tier: "advanced", ladderCost: 5, model: "metered", minCost: 5, maxCost: 10, description: "5 credits a page. Up to three reads are merged into one page, typically about 50 accounts, and a page can carry fewer. With `coverage=full`, up to 10 credits a page, settled down to 5 when the plain walk covered the whole page. A page that fails is refunded. With `query`, 5 credits for its one window, and nothing when no account matches. With `max_pages`, `max_items` or `max_credits`, each page walked is billed at this price (a cached page is free), and `max_credits` caps the total." },
+    pricing: { cost: 5, tier: "advanced", ladderCost: 5, model: "metered", minCost: 5, maxCost: 10, description: "5 credits a page. Up to three reads are merged into one page of about 50 to 75 accounts, or about 200 in Instagram's larger view, and a page can carry fewer. With `coverage=full`, up to 10 credits a page, settled down to 5 when the plain walk covered the whole page. A page that fails is refunded. With `query`, 5 credits for its one window, and nothing when no account matches. With `max_pages`, `max_items` or `max_credits`, each page walked is billed at this price (a cached page is free), and `max_credits` caps the total." },
     archetype: "AuthorList",
     summary: "List Instagram following",
     description:
-      "Returns a paginated list of the accounts an Instagram user follows. Each account includes username, display name, avatar URL, verification status, and profile URL. Pass either `handle` or `user_id`, and page through with `cursor`. A public account that follows nobody returns 200 with an empty list and `data.total` 0, not an error, and is not charged. A plain walk can end before the profile's following count: on most accounts it ends within a few rows of that count, and on large verified accounts Instagram caps every route at about 50 rows with no cursor, so a plain walk ends there. `data.total` carries the profile's own count on every page, so compare the rows you collected against it. Send `coverage=full` with `handle` to walk a merged list instead: each page is drawn from several reads of the list and carries no account twice inside a page, until the rows reach the count or no read has more. Across consecutive pages a handful of accounts can repeat on the pages one source covered on its own; the merged walk, which never returns an account it has already given you, runs wherever that source cannot cover the list. A full-coverage page costs 10 credits instead of 5 and takes longer, and its cursor only continues a `coverage=full` walk. Send `query` to search inside the list instead of paging it: one window of the accounts in the list whose username or display name contains the query, so the exact username of an account tells you whether it is on the list. An empty list means no account in the list matches. A `query` call has no cursor and no `data.total`, and it cannot be combined with `cursor` or `coverage=full`. On large verified accounts Instagram limits the list and does not search it, so the search runs on the roughly 50 accounts Instagram shows, only the ones that match are returned, and `data._warnings` says so: an account the answer does not return may still be on the list.",
+      "Returns a paginated list of the accounts an Instagram user follows. Each account includes username, display name, avatar URL, verification status, and profile URL. Pass either `handle` or `user_id`, and page through with `cursor`. Rows come in Instagram's own order, not by follow date, and no field carries when an account was followed. Instagram serves the list in two views, about 200 accounts a page or about 50 to 75, which order the same accounts differently, and two walks minutes apart can get different views. To find new follows, walk the whole list and compare `author.id` values with your last walk, not by position. A public account that follows nobody returns 200 with an empty list and `data.total` 0, not an error, and is not charged. A plain walk can end before the profile's following count: on most accounts it ends within a few rows of that count, and on large verified accounts Instagram caps every route at about 50 rows with no cursor, so a plain walk ends there. `data.total` carries the profile's own count on every page, so compare the rows you collected against it. Send `coverage=full` with `handle` to walk a merged list instead, built from several reads until the rows reach the count, at 10 credits a page instead of 5 (see `coverage`). Send `query` to search inside the list instead of paging it: one window of the accounts in the list whose username or display name contains the query, so the exact username of an account tells you whether it is on the list. An empty list means no account in the list matches. A `query` call has no cursor and no `data.total`, and it cannot be combined with `cursor` or `coverage=full`. On large verified accounts Instagram limits the list and does not search it, so the search runs on the roughly 50 accounts Instagram shows, only the ones that match are returned, and `data._warnings` says so: an account the answer does not return may still be on the list.",
     recommended_timeout_s: 15,
     budget_ms: 20000,
     pagination: { style: "cursor", nativeParam: "cursor" },
@@ -9136,7 +9136,7 @@ export const ENDPOINTS: Endpoint[] = [
     summary: "List who endorsed a member's skill",
     description:
       "Lists the LinkedIn members who endorsed one of a member's skills, 20 per page, each as a canonical author: `author.username` (the profile slug, also the `id`), `display_name`, `bio` (their headline), `avatar_url` and `url`. Name the skill as /v1/linkedin/profile/skills lists it; letter case does not matter, except that a member can list two skills that differ only in case (such as `business` and `Business`), and then the exact spelling picks one. A skill the member does not list is a 404 at no charge, and a skill with no endorsements is an empty page. Follow `next_cursor` (or `page`) for the next 20; `next_cursor` is the faster way through a long list. LinkedIn caps the endorsement count it shows at 99, but this list goes past it.",
-    budget_ms: 25000,
+    budget_ms: 40000,
     pagination: { style: "page", nativeParam: "page" },
     cache: { category: "profile", ttlSeconds: 900 },
     tags: ["linkedin"],
@@ -9735,7 +9735,7 @@ export const ENDPOINTS: Endpoint[] = [
       { name: "url", type: "string", description: "Full URL of the Facebook page or profile to fetch posts for. A profile share link (`https://www.facebook.com/share/…`) is accepted.", example: "https://www.facebook.com/Meta" },
       { name: "pageId", type: "string", description: "Facebook profile page id" },
       { name: "cursor", type: "string", description: "To paginate through the posts" },
-      { name: "include", type: "enum", enumValues: ["engagement"], description: "Set to `engagement` (one token only) to fill `post.engagement.views` and `post.content.duration_seconds` on reels, and `post.engagement.shares` on any row the feed sent without one, in this one call. Holds 1 credit per row (3 a page) and keeps only the rows filled from a fresh lookup: rows already in cache and rows the lookup cannot fill are refunded, and a row with no public share count stays null and is free (views stay null where Facebook's post record sends none; a reel that gets only its duration is still a filled row), so a page is never more than 4 credits and the usual bill is lower. A row that links to an event rather than a post is not looked up. The join takes 2 to 7 seconds on a fresh page, never more than 12, and nothing when the rows are already cached; read `data.hydration` for the rows, the credits held and kept, and the time. Without it the call is unchanged." },
+      { name: "include", type: "string", description: "`engagement`, `author`, or both as `engagement,author`. `engagement` fills `post.engagement.views` and `post.content.duration_seconds` on reels, and `post.engagement.shares` on any row the feed sent without one, in this one call. Holds 1 credit per row (3 a page) and keeps only the rows filled from a fresh lookup: rows already in cache and rows the lookup cannot fill are refunded, and a row with no public share count stays null and is free (views stay null where Facebook's post record sends none; a reel that gets only its duration is still a filled row), so a page is never more than 4 credits and the usual bill is lower. A row that links to an event rather than a post is not looked up. The join takes 2 to 7 seconds on a fresh page, never more than 12, and nothing when the rows are already cached; read `data.hydration` for the rows, the credits held and kept, and the time. `author` reads the Page's profile once for the whole call, by the `url` or `pageId` you sent, and fills `post.author.avatar_url`, `post.author.username` (the Page's vanity name, left null when the Page has none, since its numeric id is already on `post.ext.author_id`) and `post.author.verified` where Facebook sends it, on every row whose `post.ext.author_id` is the Page's id; a row another account wrote keeps its nulls, and nothing a row already carries is replaced. It holds 1 credit and keeps it only when the avatar or the vanity name lands from a fresh lookup: a profile read recently is served from cache for free, and a profile that cannot be read is refunded, with the rows served as they were and `author_unavailable` on `data._warnings`. The avatar is a signed Facebook link that stops working after a few days, so save the image itself if you need it later. Both tokens together are never more than 5 credits a page. Without either the call is unchanged." },
       { name: "recent_days", type: "integer", minimum: 1, maximum: 3650, description: "Keep only posts published in the last N days (1 to 3650) and stop pagination once a page reaches older posts. Does not change the price of a page." },
       { name: "until", type: "string", description: "Only rows published on or before this date: YYYY-MM-DD (that whole UTC day is included) or an ISO 8601 timestamp. Newer rows are left off each page and the walk does not stop, so older pages follow. A row with no date is kept. `published_before`, `end_date` and `to_date` are accepted and applied as `until`." },
       { name: "max_pages", type: "integer", minimum: 1, maximum: 50, description: "1 to 50 (default 1, or 50 when `max_items` or `max_credits` is sent). Walk up to this many pages in one call and return the rows from all of them. Each page walked is billed exactly as one call to this endpoint (a cached page is free) and counts against your rate limit; its charge and any refund are recorded under the page's own request id, listed in `data.walk.request_ids`, and carry this call's own request id as `walk_request_id`, so `GET /v1/credits/transactions?request_id=` with this call's id returns every page's rows. The walk stops early at the last page, or when the request's time budget runs low; `data.walk.stopped` says why (`end`, `max_pages`, `max_items`, `max_credits`, `time_budget`, `page_error`) and `pagination.next_cursor` continues from where it stopped." },
@@ -9743,13 +9743,14 @@ export const ENDPOINTS: Endpoint[] = [
       { name: "max_credits", type: "integer", minimum: 1, maximum: 100000, description: "1 to 100000. The most this call may spend, across every page it walks. A page starts only while the credits already spent plus that page's price (or, when higher, the most any page of this walk has cost) still fit, so the call never goes past it; the walk then stops with `data.walk.stopped: \"max_credits\"` and the cursor to resume. Sent alone, it walks as far as the budget goes (up to 50 pages). A value below the price of one page is a free 400 whose `error.details.page_credits` names that price. Credits a row join (`include=`) adds are known only once a page has run, so page 1 is checked against its own price." },
     ],
     oneOfGroups: [["url", "pageId"]],
+    csvConstraints: { "include": { max: 2, enumValues: ["engagement", "author"] } },
     creditTier: "standard",
     creditCost: 1,
-    pricing: { cost: 1, tier: "standard", ladderCost: 1, model: "metered", minCost: 1, maxCost: 4, description: "1 credit for the page. include=engagement holds 1 credit per row (3 rows a page) and keeps only the rows filled from a fresh lookup, so a page is at most 4 credits; rows served from cache are free, unfilled rows are refunded, and a repeat of the same call within the cache window costs 0. With `max_pages`, `max_items` or `max_credits`, each page walked is billed at this price (a cached page is free), and `max_credits` caps the total." },
+    pricing: { cost: 1, tier: "standard", ladderCost: 1, model: "metered", minCost: 1, maxCost: 5, description: "1 credit for the page. include=engagement holds 1 credit per row (3 rows a page) and keeps only the rows filled from a fresh lookup, so a page is at most 4 credits; rows served from cache are free, unfilled rows are refunded, and a repeat of the same call within the cache window costs 0. include=author holds 1 more credit for the Page's profile and keeps it only when the avatar or the vanity name lands from a fresh lookup (a profile served from cache is free, one that cannot be read is refunded), so include=engagement,author is at most 5 credits. With `max_pages`, `max_items` or `max_credits`, each page walked is billed at this price (a cached page is free), and `max_credits` caps the total." },
     archetype: "PostList",
     summary: "List Facebook page posts",
     description:
-      "Returns a list of recent posts from a Facebook page or profile. Each post includes the post text, like count, comment count, media attachments, the publish timestamp, and the per-reaction breakdown on `post.ext.reaction_counts` (`[{type, count}]`, highest first), and its share count on `post.engagement.shares`. A reel's exact view count and duration may be missing from the feed, so on a plain call `post.engagement.views` and `post.content.duration_seconds` can be null on reels. Send `include=engagement` and every row is joined, in the same call, to the per-post lookup that carries them: the exact view count and duration land on each reel, and a share count on any row the feed sent without one. Views stay null where Facebook's post record sends none, which happens on some reels: the row still gets its duration and is billed for it. The reaction counts and the publish time the feed already carries are never replaced, and a row that links to an event rather than a post is not looked up. Cost: 1 credit for the page plus 1 credit per row filled from a fresh lookup (3 rows a page, so 4 credits at most); rows already in cache are filled for free, rows that could not be filled are refunded, and a repeat of the same call within the cache window is 0 credits. Time: `include=engagement` adds 2 to 7 seconds on a fresh page (the lookups run in parallel and the call waits for the slowest, never more than 12 seconds) and nothing when the rows are already cached. The response carries a `hydration` block itemising rows, lookups, cache hits, credits and milliseconds. Facebook serves this feed in small slices, so the first response is a window onto the page rather than everything it has: `pagination.page_size` reports how many posts that window held, and deeper history is a cursor walk. Send `pagination.next_cursor` back as `cursor` and repeat until `pagination.has_more` is false; each page costs 1 credit (plus the join when you ask for it), so depth is bounded by how many pages you buy. `recent_days=N` keeps only posts from the last N days and ends the walk once a page reaches older posts; it does not change the price of a page. Each row also carries `post.ext.top_comments`: the few comments Facebook shows under the post, each with `id`, `text`, the commenter's `display_name` and `published_at` (`username` and `likes` are null), or null when it shows none.",
+      "Returns a list of recent posts from a Facebook page or profile. Each post includes the post text, like count, comment count, media attachments, the publish timestamp, and the per-reaction breakdown on `post.ext.reaction_counts` (`[{type, count}]`, highest first), and its share count on `post.engagement.shares`. A reel's exact view count and duration may be missing from the feed, so on a plain call `post.engagement.views` and `post.content.duration_seconds` can be null on reels. Send `include=engagement` and every row is joined, in the same call, to the per-post lookup that carries them: the exact view count and duration land on each reel, and a share count on any row the feed sent without one. Views stay null where Facebook's post record sends none, which happens on some reels: the row still gets its duration and is billed for it. The reaction counts and the publish time the feed already carries are never replaced, and a row that links to an event rather than a post is not looked up. Cost: 1 credit for the page plus 1 credit per row filled from a fresh lookup (3 rows a page, so 4 credits at most); rows already in cache are filled for free, rows that could not be filled are refunded, and a repeat of the same call within the cache window is 0 credits. Time: `include=engagement` adds 2 to 7 seconds on a fresh page (the lookups run in parallel and the call waits for the slowest, never more than 12 seconds) and nothing when the rows are already cached. The feed names each post's author by name and id only, so `post.author.avatar_url` and `post.author.username` are null on a plain call. Send `include=author` and the Page's own profile is read once for the call, by the `url` or `pageId` you sent: its avatar, its vanity name and its verified flag land on every row whose `post.ext.author_id` is the Page's id, for 1 credit (refunded when the profile cannot be read; a row another account wrote keeps its nulls). The two tokens combine as `include=engagement,author`, 5 credits a page at most. The response carries a `hydration` block itemising rows, lookups, cache hits, credits and milliseconds. Facebook serves this feed in small slices, so the first response is a window onto the page rather than everything it has: `pagination.page_size` reports how many posts that window held, and deeper history is a cursor walk. Send `pagination.next_cursor` back as `cursor` and repeat until `pagination.has_more` is false; each page costs 1 credit (plus the join when you ask for it), so depth is bounded by how many pages you buy. `recent_days=N` keeps only posts from the last N days and ends the walk once a page reaches older posts; it does not change the price of a page. Each row also carries `post.ext.top_comments`: the few comments Facebook shows under the post, each with `id`, `text`, the commenter's `display_name` and `published_at` (`username` and `likes` are null), or null when it shows none.",
     recommended_timeout_s: 16,
     budget_ms: 25000,
     pagination: { style: "cursor", nativeParam: "cursor" },
@@ -9758,6 +9759,7 @@ export const ENDPOINTS: Endpoint[] = [
     tags: ["facebook"],
     hydration: [
       { param: "include", token: "engagement", sibling: "facebook/post", fills: ["post.engagement.shares", "post.engagement.views", "post.content.duration_seconds"], creditsPerItem: 1, maxItems: 3, cacheSibling: true, warnings: { unavailable: "engagement_unavailable", partial: "engagement_partial" } },
+      { param: "include", token: "author", sibling: "facebook/profile", fills: ["post.author.avatar_url", "post.author.username", "post.author.verified"], creditsPerItem: 1, maxItems: 1, cacheSibling: true, warnings: { unavailable: "author_unavailable", partial: "author_partial" } },
     ],
     featuredParams: [
       { name: "since", benefit: "Returns only posts after this date, so a daily poll pays only for the pages with new posts.", example: "2026-09-01" },
@@ -26459,7 +26461,7 @@ export const ENDPOINTS: Endpoint[] = [
     taxonomy: { purpose: "data_retrieval", job_family: "engagement_thread", takes_item_id_from_another_endpoint: false },
     latency_ms: { p50: 5316, p95: 6654, p99: 6773, n: 2, low_sample: true },
   },
-  // --- bluesky (5 endpoints) ---
+  // --- bluesky (6 endpoints) ---
   {
     platform: "bluesky",
     resource: "profile",
@@ -26519,7 +26521,7 @@ export const ENDPOINTS: Endpoint[] = [
     archetype: "PostList",
     summary: "List a Bluesky user's posts",
     description:
-      "Returns a Bluesky user's feed, 30 posts a page, newest first with a pinned post on top: uri, record text, author info, embeds, replyCount, repostCount, likeCount, quoteCount, and indexedAt. `post.ext.langs` lists the languages the author tagged the post with (for example `[\"en\"]`), null when the post declares none. Reposts appear in the feed as the original post. Pass either `handle` or `user_id` (Bluesky calls user IDs `did`). By default the feed holds the user's posts, their reposts and the threads they reply to themselves; `filter` narrows or widens it. Pass the returned cursor back to page further back through the whole history.",
+      "Returns a Bluesky user's feed, 30 posts a page, newest first with a pinned post on top: uri, record text, author info, embeds, replyCount, repostCount, likeCount, quoteCount, and indexedAt. `post.ext.langs` lists the languages the author tagged the post with (for example `[\"en\"]`), null when the post declares none. Reposts appear in the feed as the original post. Pass either `handle` or `user_id` (Bluesky calls user IDs `did`). By default the feed holds the user's posts, their reposts and the threads they reply to themselves; `filter` narrows or widens it. Pass the returned cursor back to page further back through the whole history. `post.ext.author_opted_out` is true when the author asked apps not to show their posts to logged-out viewers (Bluesky's `!no-unauthenticated` label), false otherwise; the post is returned either way.",
     recommended_timeout_s: 12,
     budget_ms: 8000,
     pagination: { style: "cursor", nativeParam: "cursor" },
@@ -26555,7 +26557,7 @@ export const ENDPOINTS: Endpoint[] = [
     archetype: "Post",
     summary: "Get a Bluesky post",
     description:
-      "Returns a single Bluesky post: record text, author info, embeds, replyCount, repostCount, likeCount, quoteCount, and a threaded `replies` array.",
+      "Returns a single Bluesky post: its text, author, embeds, and its like, reply, repost and quote counts. For the replies under it, call `/v1/bluesky/post/comments` with the same `url`. `post.ext.author_opted_out` is true when the author asked apps not to show their posts to logged-out viewers (Bluesky's `!no-unauthenticated` label), false otherwise; the post is returned either way.",
     recommended_timeout_s: 21,
     budget_ms: 8000,
     cache: { category: "post", ttlSeconds: 600 },
@@ -26568,12 +26570,49 @@ export const ENDPOINTS: Endpoint[] = [
     responseShape: { root: "data.post" },
     purpose: {
       summary: "Get a Bluesky post",
-      returns: "Returns one Bluesky post's text, author, attachments, reply, repost, like and quote counts, along with the replies underneath it.",
-      use_when: "Use it when you have a post URL and want that post plus its reply thread in a single call.",
+      returns: "Returns one Bluesky post's text, author, attachments, and its reply, repost, like and quote counts.",
+      use_when: "Use it when you have a post URL and want that post. For the replies underneath it, call post/comments with the same URL.",
       not_for: null,
     },
     taxonomy: { purpose: "data_retrieval", job_family: "content_item_detail", takes_item_id_from_another_endpoint: false },
     latency_ms: { p50: 1550, p95: 4753, p99: 13631, n: 149 },
+  },
+  {
+    platform: "bluesky",
+    resource: "post/comments",
+    method: "GET",
+    params: [
+      { name: "url", required: true, description: "Bluesky post URL (`https://bsky.app/profile/<handle>/post/<id>`).", example: "https://bsky.app/profile/bsky.app/post/3n2mkgfb4tk2d" },
+    ],
+    optionalParams: [
+      { name: "since", type: "string", description: "Only rows published on or after this date: YYYY-MM-DD (midnight UTC) or an ISO 8601 timestamp. Rows older than it are left off the answer, which is one page with no next page. A row with no date is kept. `published_after`, `start_date`, `from_date`, `publish_time` (`yesterday`, `this-week`, `this-month`, `last-3-months`, `last-6-months`) and `max_age_days` are accepted and applied as `since`." },
+      { name: "until", type: "string", description: "Only rows published on or before this date: YYYY-MM-DD (that whole UTC day is included) or an ISO 8601 timestamp. Newer rows are left off the answer, which is one page with no next page. A row with no date is kept. `published_before`, `end_date` and `to_date` are accepted and applied as `until`." },
+    ],
+    oneOfGroups: [],
+    creditTier: "standard",
+    creditCost: 1,
+    pricing: { cost: 1, tier: "standard", ladderCost: 1, model: "ladder" },
+    archetype: "CommentList",
+    summary: "List the replies to a Bluesky post",
+    description:
+      "Returns the replies to a Bluesky post in the unified Comment shape under `data.items[]`, read in one call: top-level replies and the replies under them, up to 10 levels deep, in one list, each reply followed by its own replies. Every row carries `comment.parent_id` (the post's id for a top-level reply, else the reply it answers), `comment.post_id` and `ext.depth` (0 for a top-level reply), so the tree can be rebuilt. `published_at` is the time the reply was written. `engagement.likes` and `engagement.replies` are Bluesky's own counts. `ext.author_id` is the replier's DID, and `ext.author_opted_out` is true when the replier asked apps not to show their posts to logged-out viewers. A post with no replies returns an empty list; a post that does not exist returns a 404. Neither is billed.",
+    budget_ms: 8000,
+    singlePage: "Bluesky answers a post's whole reply tree, 10 levels deep, in one thread read, so there is no next page.",
+    cache: { category: "comments", ttlSeconds: 300 },
+    multiSource: true,
+    tags: ["bluesky"],
+    related: [
+      { id: "tiktok/post/comments", why: "The same data from tiktok." },
+      { id: "instagram/post/comments", why: "The same data from instagram." },
+    ],
+    responseShape: { root: "data.items[]", itemKey: "comment" },
+    purpose: {
+      summary: "List the replies to a Bluesky post",
+      returns: "Lists every reply under a Bluesky post in one call, up to 10 levels deep, with a parent_id, a depth and the time each reply was written, so the thread can be rebuilt.",
+      use_when: "Use it to read the whole conversation under a Bluesky post, for example to see how people answered a brand's announcement.",
+      not_for: null,
+    },
+    taxonomy: { purpose: "data_retrieval", job_family: "engagement_thread", takes_item_id_from_another_endpoint: false },
   },
   {
     platform: "bluesky",
@@ -26597,7 +26636,7 @@ export const ENDPOINTS: Endpoint[] = [
     archetype: "PostList",
     summary: "Search Bluesky posts",
     description:
-      "Searches public Bluesky posts by keyword and returns up to 100 posts in one page, in the unified Post shape under `data.items[]`: each item is `{ post: { id, url, content, author, engagement, flags, published_at } }`. `post.id` is the post's record key, `post.url` is its bsky.app permalink, `engagement.likes` / `comments` / `shares` are the like, reply and repost counts, and `published_at` is when the author wrote it. Newest first by default; `sort=top` uses Bluesky's top ranking instead. Narrow with `since` / `until`, `lang` and `author`. There is no cursor: to reach older posts with the default `sort=latest`, call again with `until` set to the oldest `published_at` you received. A query that matches nothing returns an empty `items` list. `post.ext.langs` lists the languages the author tagged the post with (for example `[\"en\"]`), null when the post declares none. Send `include=country` to read where each author says they are, from their own bio and display name (Bluesky has no location field): see `include` for what is read. Free.",
+      "Searches public Bluesky posts by keyword and returns up to 100 posts in one page, in the unified Post shape under `data.items[]`: each item is `{ post: { id, url, content, author, engagement, flags, published_at } }`. `post.id` is the post's record key, `post.url` is its bsky.app permalink, `engagement.likes` / `comments` / `shares` are the like, reply and repost counts, and `published_at` is when the author wrote it. Newest first by default; `sort=top` uses Bluesky's top ranking instead. Narrow with `since` / `until`, `lang` and `author`. There is no cursor: to reach older posts with the default `sort=latest`, call again with `until` set to the oldest `published_at` you received. A query that matches nothing returns an empty `items` list. `post.ext.langs` lists the languages the author tagged the post with (for example `[\"en\"]`), null when the post declares none. Send `include=country` to read where each author says they are, from their own bio and display name (Bluesky has no location field): see `include` for what is read. `post.ext.author_opted_out` is true when the author asked apps not to show their posts to logged-out viewers (Bluesky's `!no-unauthenticated` label), false otherwise; the post is returned either way. Free.",
     recommended_timeout_s: 10,
     singlePage: "Probed 23/09/2026: the unauthenticated upstream refuses every cursor request with an HTML 403 (6 of 6) and then briefly blocks the calling IP, so page 2 is unreachable. Older posts are reached by moving `until` back to the oldest `published_at`.",
     cache: { category: "search", ttlSeconds: 120 },
@@ -32246,7 +32285,7 @@ export const ENDPOINTS: Endpoint[] = [
     archetype: "PostList",
     summary: "Search Xiaohongshu notes",
     description:
-      "Returns Xiaohongshu notes matching a keyword. Each row has a title, a short summary in post.content.text (post.ext.text_truncated is true; the full body is on GET /v1/xiaohongshu/post), the creator, likes, comments, saves, shares and a cover image. Xiaohongshu does not publish view counts, so post.engagement.views is null. Pass the returned cursor to read the next page.",
+      "Returns Xiaohongshu notes matching a keyword. Each row has a title, a short summary in post.content.text (post.ext.text_truncated is true; the full body is on GET /v1/xiaohongshu/post), the creator, likes, comments, saves, shares and a cover image. post.url is the note link with its xsec_token, which Xiaohongshu requires before it opens a note, and post.ext.xsec_token holds the token on its own. Xiaohongshu does not publish view counts, so post.engagement.views is null. Pass the returned cursor to read the next page.",
     recommended_timeout_s: 42,
     budget_ms: 40000,
     pagination: { style: "cursor", nativeParam: "cursor", limitParam: "limit" },
@@ -32261,7 +32300,7 @@ export const ENDPOINTS: Endpoint[] = [
     responseShape: { root: "data.items[]", itemKey: "post" },
     purpose: {
       summary: "Search Xiaohongshu notes",
-      returns: "Returns Xiaohongshu notes matching a keyword, with title, summary, creator, likes, comments, saves, shares and cover image.",
+      returns: "Returns Xiaohongshu notes matching a keyword, with title, summary, creator, engagement counts, cover image and a note link that carries its xsec_token.",
       use_when: "Use it to find a topic on Xiaohongshu. Search text is a short summary, so open the note when you need the full body.",
       not_for: null,
     },
@@ -32362,7 +32401,7 @@ export const ENDPOINTS: Endpoint[] = [
     archetype: "PostList",
     summary: "List a Xiaohongshu creator's notes",
     description:
-      "Returns a Xiaohongshu creator's notes, newest first. Each row has a title, a short summary (post.ext.text_truncated is true) and engagement counts. Pinned notes set post.flags.pinned. Pass the returned cursor to read further. Xiaohongshu does not publish view counts, so post.engagement.views is null.",
+      "Returns a Xiaohongshu creator's notes, newest first. Each row has a title, a short summary (post.ext.text_truncated is true) and engagement counts. Pinned notes set post.flags.pinned. These rows come without an xsec_token, so post.url is the bare note link and post.ext.xsec_token is null; pass the note id to GET /v1/xiaohongshu/post for a link that opens. Pass the returned cursor to read further. Xiaohongshu does not publish view counts, so post.engagement.views is null.",
     budget_ms: 40000,
     pagination: { style: "cursor", nativeParam: "cursor", limitParam: "limit" },
     emptyOn404: true,
@@ -32377,7 +32416,7 @@ export const ENDPOINTS: Endpoint[] = [
     purpose: {
       summary: "List a Xiaohongshu creator's notes",
       returns: "Returns a Xiaohongshu creator's notes, newest first, with title, summary, engagement and cover image.",
-      use_when: "Use it to read what a creator has published. Summaries are truncated, so open a note for the full text.",
+      use_when: "Use it to read what a creator has published. Rows carry no xsec_token, so open a note by its id on the note endpoint for the full text and a link that opens.",
       not_for: null,
     },
     taxonomy: { purpose: "data_retrieval", job_family: "content_feed", takes_item_id_from_another_endpoint: false },
@@ -32388,7 +32427,7 @@ export const ENDPOINTS: Endpoint[] = [
     resource: "post",
     method: "GET",
     params: [
-      { name: "url", required: true, description: "Note URL, for example https://www.xiaohongshu.com/explore/6aac8143000000002a007389, or the bare note id.", example: "https://www.xiaohongshu.com/explore/6aac8143000000002a007389" },
+      { name: "url", required: true, description: "Note URL, for example https://www.xiaohongshu.com/explore/6adf1cee000000001500931c, or the bare note id.", example: "https://www.xiaohongshu.com/explore/6adf1cee000000001500931c" },
     ],
     optionalParams: [],
     oneOfGroups: [],
@@ -32398,7 +32437,7 @@ export const ENDPOINTS: Endpoint[] = [
     archetype: "Post",
     summary: "Get a Xiaohongshu note",
     description:
-      "Returns one Xiaohongshu note from its URL or note id: full body, images or video, creator, likes, comments, saves, shares and the IP province. post.ext.text_truncated is false. Search rows are only a summary. Xiaohongshu does not publish view counts, so post.engagement.views is null. The video link in post.content.media_urls downloads with no extra headers. Xiaohongshu's image servers refuse a download whose User-Agent does not start with Mozilla/5.0, so send a browser User-Agent when you fetch the images.",
+      "Returns one Xiaohongshu note from its URL or note id: full body, images or video, creator, likes, comments, saves, shares and the IP province. post.ext.text_truncated is false. Search rows are only a summary. post.url is the note link with its xsec_token, which Xiaohongshu requires before it opens a note, and post.ext.xsec_token holds the token on its own. The token is issued by Xiaohongshu and expires, so store the note id and fetch a fresh link when you need one. Xiaohongshu does not publish view counts, so post.engagement.views is null. The video link in post.content.media_urls downloads with no extra headers. Xiaohongshu's image servers refuse a download whose User-Agent does not start with Mozilla/5.0, so send a browser User-Agent when you fetch the images.",
     recommended_timeout_s: 49,
     budget_ms: 40000,
     cache: { category: "post", ttlSeconds: 600 },
@@ -32411,8 +32450,8 @@ export const ENDPOINTS: Endpoint[] = [
     responseShape: { root: "data.post" },
     purpose: {
       summary: "Get a Xiaohongshu note",
-      returns: "Returns one Xiaohongshu note with its full body, images or video, creator and engagement counts.",
-      use_when: "Use it when you already have a note URL or note id. Search rows only carry a short summary.",
+      returns: "Returns one Xiaohongshu note with its full body, images or video, creator, engagement counts and a note link that carries its xsec_token.",
+      use_when: "Use it when you have a note URL or note id. Pass the id of a note from a creator's list to get its full body and a link that opens.",
       not_for: null,
     },
     taxonomy: { purpose: "data_retrieval", job_family: "content_item_detail", takes_item_id_from_another_endpoint: false },
@@ -32423,7 +32462,7 @@ export const ENDPOINTS: Endpoint[] = [
     resource: "post/comments",
     method: "GET",
     params: [
-      { name: "url", required: true, description: "Note URL or the bare note id the comments sit under.", example: "https://www.xiaohongshu.com/explore/6aac8143000000002a007389" },
+      { name: "url", required: true, description: "Note URL or the bare note id the comments sit under.", example: "https://www.xiaohongshu.com/explore/6adf1cee000000001500931c" },
     ],
     optionalParams: [
       { name: "limit", type: "integer", minimum: 1, maximum: 20, description: "Rows to return, 1 to 20. Default 10. Each row costs 5 credits and you are charged only for rows returned." },

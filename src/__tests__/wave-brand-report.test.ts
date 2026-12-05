@@ -70,10 +70,10 @@ const call = (area: ManageParams["area"], action: string, id?: string, input?: R
   manage(ctx, { area, action, ...(id ? { id } : {}), ...(input ? { input } : {}), ...more });
 
 describe("brand-report wave: catalogue", () => {
-  it("is built from registry d43ece429e2f (971b197c3): 831 endpoints, three ladder lanes now metered", () => {
-    expect(REGISTRY_FINGERPRINT.slice(0, 12)).toBe("d43ece429e2f");
-    expect(ENDPOINTS).toHaveLength(831);
-    expect(REGISTRY_STATS).toMatchObject({ totalEndpoints: 831, advancedLadder: 181, customCount: 293 });
+  it("is built from registry 7378120cea0f (971b197c3): 832 endpoints, three ladder lanes now metered", () => {
+    expect(REGISTRY_FINGERPRINT.slice(0, 12)).toBe("7378120cea0f");
+    expect(ENDPOINTS).toHaveLength(832);
+    expect(REGISTRY_STATS).toMatchObject({ totalEndpoints: 832, advancedLadder: 181, customCount: 293 });
   });
 });
 

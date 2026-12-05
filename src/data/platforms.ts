@@ -525,7 +525,7 @@ export const PLATFORMS: Platform[] = [
   {
     slug: "bluesky",
     name: "Bluesky",
-    endpointCount: 5,
+    endpointCount: 6,
     social: true,
     category: "additional",
     description:
