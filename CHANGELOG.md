@@ -4,6 +4,26 @@ All notable changes to `socialcrawl-mcp` are documented here. The format
 loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.3] - 2026-12-07
+
+Re-synced with the backend registry (UPGRADE-LOG API-536 to API-565, registry `d52a695abd96`, the fingerprint production serves on 07/12/2026; rows deployed 05/12/2026 to 06/12/2026, production `72effcbce`): 95 platforms / 832 → **837 endpoints**.
+
+### Added
+
+- **Web search by meaning, similar pages, research and lists** (API-563). `socialcrawl_web` (and `socialcrawl_manage` area web) gains five actions: `search_semantic` and `search_news` search the web and news by meaning, `similar` finds pages about the same thing as a URL, and `research` and `lists` start jobs you read with `job_get` (an answer with citations, and up to 100 rows with the columns you name).
+- **`published_at` on `google/search` results** (API-565) when Google prints a date before the snippet. **`post.ext.author_followers`** on `bluesky/search` (API-538). **`mark_new=true`** on `instagram/following` (API-558) marks the accounts new since your last read.
+
+### Changed
+
+- **Date windows** (API-561): the guide says a page your `since` or `until` emptied while the list goes on is free, with a `_warnings` line, and the page where `since` ends a newest-first list is billed. It said every emptied page costs what a page costs.
+- **`web/search` with `include_content=true` and `web/scrape`** answer from a second web index when the first cannot (API-564). **`twitter/user/followers`** walks go on through a second source (API-552). **`youtube/channel/about`** no longer waits for an email still being revealed; the 503 says when to retry (API-556).
+- **ChatGPT surface**: parameter text in `/chatgpt` tools is cut at 130 characters (was 140), which keeps its `tools/list` at 1,552,532 bytes, under the 1.5 MB ChatGPT accepts; the five new endpoints had taken it to 1,580,949.
+- 18 corpus samples still fail the sample gate and ship without a sample (`--exclude-flagged`), the same 18 as in 2.7.2.
+
+Not MCP surface: API-548 to API-551, 553, 554, 555, 557, 559 and 562 (routing, error bodies and warning lines with no text an agent reads). Listening rows API-536, 537, 539 to 544, 546 and 547: the MCP has no listening tools (decide, with API-489 to API-492). API-545 (web monitors' first read) waits for its description; API-560 is held.
+
+Upgrade-log cursor: API-565 (open: API-027 held, API-063 decide, API-074 held, API-489 to API-492 decide, API-536, API-537, API-539 to API-544, API-546, API-547 decide, API-545, API-560 held).
+
 ## [2.7.2] - 2026-12-05
 
 Re-synced with the backend registry (UPGRADE-LOG API-521 to API-535, registry `7378120cea0f`, the fingerprint production serves on 05/12/2026; rows deployed 04/12/2026 to 05/12/2026, production `382de600e`): 95 platforms / 831 → **832 endpoints**.

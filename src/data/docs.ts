@@ -603,8 +603,8 @@ function buildHydrationDoc(): string {
  */
 const WEB_DOC_PREAMBLE = `The web platform is driven by \`socialcrawl_manage\` with \`area: "web"\` (not \`socialcrawl_request\`), which maps each endpoint to an action:
 
-- Sync reads: \`scrape\`, \`search\`, \`map\`, \`extract\` — return data immediately.
-- Async jobs: \`crawl\`, \`batch_scrape\`, \`agent\` submit a job (202); poll it with \`job_get\` / \`job_list\`, read per-page failures with \`job_errors\`, and stop it with \`job_cancel\`. \`crawl_preview\` dry-runs a crawl's parameters for free before you pay for it.
+- Sync reads: \`scrape\`, \`search\`, \`search_semantic\` (by meaning), \`search_news\` (news by meaning), \`similar\` (pages like a URL), \`map\`, \`extract\` — return data immediately.
+- Async jobs: \`crawl\`, \`batch_scrape\`, \`agent\`, \`research\` (an answer with citations), \`lists\` (rows with the columns you name) submit a job (202); poll it with \`job_get\` / \`job_list\`, read per-page failures with \`job_errors\`, and stop it with \`job_cancel\`. \`crawl_preview\` dry-runs a crawl's parameters for free before you pay for it.
 - Monitors: \`monitor_create\` / \`monitor_list\` / \`monitor_get\` / \`monitor_update\` / \`monitor_delete\` / \`monitor_checks\` — re-check a URL on a cadence and deliver changes to a webhook.
 - Sessions: \`session_create\` / \`session_get\` / \`session_list\` / \`session_execute\` / \`session_close\` — an interactive browser you drive with code.
 

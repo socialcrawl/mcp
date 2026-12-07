@@ -31,8 +31,8 @@ function stubFetch(status: number, payload: unknown): () => Captured {
 }
 
 describe("web data layer", () => {
-  it("registers 22 web endpoints", () => {
-    expect(getEndpointsByPlatform("web")).toHaveLength(22);
+  it("registers 27 web endpoints", () => {
+    expect(getEndpointsByPlatform("web")).toHaveLength(27);
   });
 
   it("findEndpoint disambiguates a stateful resource by method", () => {

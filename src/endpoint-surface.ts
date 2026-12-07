@@ -60,7 +60,9 @@ const POST_CREATES: ReadonlySet<string> = new Set(["web/monitors", "web/sessions
 const METHOD_VERB: Record<string, string> = { GET: "get", POST: "run", PATCH: "update", DELETE: "delete" };
 
 const MAX_DESCRIPTION = 500;
-const MAX_PARAM_DESCRIPTION = 140;
+// 2.7.3 (07/12/2026): 140 -> 130. Five new web endpoints took the /chatgpt tools/list to 1,580,949 bytes,
+// past the 1.5 MB ChatGPT accepts; at 130 it is 1,552,532. Parameter text is 655 KB of the list.
+const MAX_PARAM_DESCRIPTION = 130;
 const MAX_TITLE = 60;
 
 /**

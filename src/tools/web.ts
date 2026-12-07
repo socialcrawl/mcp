@@ -27,6 +27,11 @@ import type { HttpMethod } from "../types.js";
 export type WebAction =
   | "scrape"
   | "search"
+  | "search_semantic"
+  | "search_news"
+  | "similar"
+  | "research"
+  | "lists"
   | "map"
   | "extract"
   | "crawl"
@@ -71,6 +76,13 @@ interface ActionSpec {
 const ACTIONS: Record<WebAction, ActionSpec> = {
   scrape: { method: "GET", path: () => "/v1/web/scrape", needsId: false, requires: ["url"], resource: "scrape" },
   search: { method: "GET", path: () => "/v1/web/search", needsId: false, requires: ["query"], resource: "search" },
+  // Search by meaning, news by meaning, and pages like a URL (sync, metered by results).
+  search_semantic: { method: "GET", path: () => "/v1/web/search/semantic", needsId: false, requires: ["query"], resource: "search/semantic" },
+  search_news: { method: "GET", path: () => "/v1/web/search/news", needsId: false, requires: ["query"], resource: "search/news" },
+  similar: { method: "GET", path: () => "/v1/web/similar", needsId: false, requires: ["url"], resource: "similar" },
+  // Research and list jobs (async): read the result with job_get.
+  research: { method: "POST", path: () => "/v1/web/research", needsId: false, requires: ["query"], resource: "research" },
+  lists: { method: "POST", path: () => "/v1/web/lists", needsId: false, requires: ["criteria", "fields"], resource: "lists" },
   map: { method: "GET", path: () => "/v1/web/map", needsId: false, requires: ["url"], resource: "map" },
   extract: { method: "GET", path: () => "/v1/web/extract", needsId: false, requires: ["url"], resource: "extract" },
   crawl: { method: "POST", path: () => "/v1/web/crawl", needsId: false, requires: ["url"], resource: "crawl" },

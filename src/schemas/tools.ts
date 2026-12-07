@@ -351,6 +351,11 @@ export const WebInputSchema = z.object({
     .enum([
       "scrape",
       "search",
+      "search_semantic",
+      "search_news",
+      "similar",
+      "research",
+      "lists",
       "map",
       "extract",
       "crawl",
@@ -374,7 +379,7 @@ export const WebInputSchema = z.object({
       "session_close",
     ])
     .describe(
-      "Web operation. Sync (returns data now): scrape, search, map, extract. Async jobs: crawl, batch_scrape, agent → then job_get/job_list/job_cancel to poll, and job_errors for a job's per-page failure feed. crawl_preview dry-runs a crawl's parameters for free before you pay for it. Change detection: monitor_create/list/get/update/delete/checks. Interactive browser: session_create/list/get/execute/close.",
+      "Web operation. Sync (returns data now): scrape, search, search_semantic, search_news, similar, map, extract. Async jobs: crawl, batch_scrape, agent, research, lists → then job_get/job_list/job_cancel to poll, and job_errors for a job's per-page failure feed. crawl_preview dry-runs a crawl's parameters for free before you pay for it. Change detection: monitor_create/list/get/update/delete/checks. Interactive browser: session_create/list/get/execute/close.",
     ),
   id: z
     .string()
