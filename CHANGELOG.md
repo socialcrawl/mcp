@@ -4,6 +4,12 @@ All notable changes to `socialcrawl-mcp` are documented here. The format
 loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.5] - 2026-12-15
+
+On `GET /v1/google/business/reviews`, a verified empty page is free. A free 503 includes `Retry-After` when the check is unavailable. Keep the place ID and retry after that interval. A confirmed missing place still returns 404.
+
+Upgrade-log cursor: API-596 (open: API-027 held, API-063 decide, API-074 held, API-489 to API-492 decide, API-536, API-537, API-539 to API-544, API-546, API-547 decide, API-545, API-560 held, API-570 decide, API-571 decide).
+
 ## [2.7.4] - 2026-12-15
 
 Covers API-566 through API-595 across 95 platforms and 837 endpoints. Registry `da35d3220070`.
@@ -33,7 +39,7 @@ Covers API-566 through API-595 across 95 platforms and 837 endpoints. Registry `
 - **Our own outage 503s and the key release** (API-574, API-575, backend `433e961c2`, ahead of the cursor). The `errors` topic lists `IDEMPOTENCY_IN_PROGRESS` (409, retryable, `Retry-After` 1 to 30 s) and names the two reasons a 503 carries when our own service was briefly unavailable, `idempotency_store_unavailable` and `balance_unreadable`; neither is charged. The `idempotency` topic adds the in-progress and unavailable verdicts and says that a key a failed call held is freed within a few seconds of our database answering again.
 - 18 corpus samples still fail the sample gate and ship without a sample (`--exclude-flagged`), the same 18 as in 2.7.3.
 
-Upgrade-log cursor: API-582 (open: API-027 held, API-063 decide, API-074 held, API-489 to API-492 decide, API-536, API-537, API-539 to API-544, API-546, API-547 decide, API-545, API-560 held, API-570 decide, API-571 decide).
+Upgrade-log cursor: API-595 (open: API-027 held, API-063 decide, API-074 held, API-489 to API-492 decide, API-536, API-537, API-539 to API-544, API-546, API-547 decide, API-545, API-560 held, API-570 decide, API-571 decide).
 
 ## [2.7.3] - 2026-12-07
 

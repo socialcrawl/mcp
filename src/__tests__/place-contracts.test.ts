@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { HANDWRITTEN } from "../data/docs-handwritten.js";
 import { findEndpoint } from "../data/endpoints.js";
 
-describe("published contract updates API-583 to API-595", () => {
+describe("published contract updates API-583 to API-596", () => {
   it("keeps a failed Facebook verification retryable", () => {
     expect(HANDWRITTEN.errors).toContain("verification_unavailable");
     expect(HANDWRITTEN.errors).toContain("Retry-After: 900");
@@ -12,6 +12,7 @@ describe("published contract updates API-583 to API-595", () => {
     const google = findEndpoint("google", "business/reviews")!;
     expect(google.description).toMatch(/no reviews.{0,65}empty list.{0,35}no charge/);
     expect(google.description).toMatch(/place id.{0,50}404/);
+    expect(google.description).toMatch(/a free 503.{1,40}Retry-After/);
     expect(findEndpoint("prism", "reviews/bulk", "POST")!.description).toContain("zero_unverified");
   });
 
