@@ -4,6 +4,12 @@ All notable changes to `socialcrawl-mcp` are documented here. The format
 loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.6] - 2026-12-15
+
+`socialcrawl_endpoint` now explains when Google Maps and Yelp review dates are available. Both the text and the structured contract distinguish a free empty result, a missing listing and a free 503. After a 503, wait for the interval in `Retry-After` before repeating the request.
+
+Upgrade-log cursor: API-596 (open: API-027 held, API-063 decide, API-074 held, API-489 to API-492 decide, API-536, API-537, API-539 to API-544, API-546, API-547 decide, API-545, API-560 held, API-570 decide, API-571 decide).
+
 ## [2.7.5] - 2026-12-15
 
 On `GET /v1/google/business/reviews`, a verified empty page is free. A free 503 includes `Retry-After` when the check is unavailable. Keep the place ID and retry after that interval. A confirmed missing place still returns 404.

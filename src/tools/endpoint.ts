@@ -236,6 +236,13 @@ export function contractFor(e: Endpoint): Record<string, unknown> {
     sample: sampleUrl(e),
     sample_resource: exampleUri(e),
   };
+  // Keep this outside purpose. The live guide can replace that block in full.
+  if (e.method === "GET" && e.resource === "business/reviews" && (e.platform === "google" || e.platform === "yelp")) {
+    const dates = e.platform === "google"
+      ? "For data.review_dates, request newest first without filters. Dates can reflect edits or ratings without text. first_review_at stays null unless coverage is complete."
+      : "For data.review_dates, request the unfiltered first page with sort=newest or sort=oldest. Unverified dates stay null.";
+    contract.review_guidance = `${dates} A confirmed empty result is free. A missing listing returns 404. On a free 503, wait for Retry-After and repeat the same request.`;
+  }
   if (e.latency_ms) contract.latency_ms = e.latency_ms;
   if (e.execution && e.execution !== "sync") contract.execution = e.execution;
   if (e.streaming) contract.streaming = e.streaming;
@@ -394,6 +401,7 @@ function render(id: string, e: Endpoint, c: Record<string, unknown>, live: boole
   if (purpose.returns) lines.push(`Returns: ${purpose.returns}`);
   if (purpose.use_when) lines.push(`Use when: ${purpose.use_when}`);
   if (purpose.not_for) lines.push(purpose.not_for);
+  if (typeof c.review_guidance === "string") lines.push(c.review_guidance);
   lines.push(`Cost: ${String(cost.label)}${cost.rule ? `. ${String(cost.rule)}` : ""} Cache ${String(cost.cache_ttl_s)}s.`);
 
   const req = params.required.map((p) => `${p.name} (e.g. ${p.example})`);

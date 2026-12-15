@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { endpointStructured } from "../tools/endpoint.js";
 import { HANDWRITTEN } from "../data/docs-handwritten.js";
 import { findEndpoint } from "../data/endpoints.js";
 
@@ -23,5 +24,45 @@ describe("published contract updates API-583 to API-596", () => {
       expect(findEndpoint("google", "business/info")!.description).toContain(field);
     expect(findEndpoint("yelp", "business/info")!.description).toContain("weekly_hours");
     expect(findEndpoint("yelp", "business/reviews")!.description).toContain("published_at_local");
+  });
+});
+
+describe("the contract returned to an agent", () => {
+  const ctx = { apiKey: "", baseUrl: "https://www.socialcrawl.dev" };
+
+  it.each(["google", "yelp"])("explains free retries and date coverage for %s", async (platform) => {
+    const result = await endpointStructured(ctx, { id: `${platform}/business/reviews` });
+    for (const body of [result.text, JSON.stringify(result.structured.contract)]) {
+      expect(body).toMatch(/a free 503.{1,40}Retry-After/);
+      expect(body).toMatch(/empty.{1,70}404/);
+      expect(body).toContain("data.review_dates");
+      if (platform === "google") {
+        expect(body).toContain("first_review_at");
+        expect(body).toContain("ratings without text");
+      } else {
+        expect(body).toContain("sort=newest");
+        expect(body).toContain("sort=oldest");
+        expect(body).toContain("first page");
+      }
+    }
+  });
+
+  it("keeps the recovery guidance when the live guide replaces the summary", async () => {
+    const body = { success: true, data: { contract: { purpose: { summary: "Live reviews" } } } };
+    vi.stubGlobal("fetch", async () => Response.json(body));
+    try {
+      const result = await endpointStructured({ ...ctx, apiKey: "offline-fixture" }, { id: "google/business/reviews" });
+      expect(result.structured.source).toBe("live");
+      expect(result.text).toContain("Live reviews");
+      expect(result.text).toContain("Retry-After");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("keeps review-specific advice off the place detail contract", async () => {
+    const result = await endpointStructured(ctx, { id: "google/business/info" });
+    expect(result.structured.contract).not.toHaveProperty("review_guidance");
+    expect(result.text).not.toContain("data.review_dates");
   });
 });
