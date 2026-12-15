@@ -23,8 +23,8 @@ const opt = (e: Endpoint, name: string) => e.optionalParams.find((o) => o.name =
 const fields = (p: string, r: string) => (outputsFor(ep(p, r))?.fields ?? []).map((f) => f.path);
 
 describe("UDC wave: catalogue", () => {
-  it("is built from the deployed registry d52a695abd96 (batches 2 to 6 and the brand-report wave on top of 3a2e32234cbe): 837 endpoints", () => {
-    expect(REGISTRY_FINGERPRINT.slice(0, 12)).toBe("d52a695abd96");
+  it("uses the bundled registry after the Google Maps page price change", () => {
+    expect(REGISTRY_FINGERPRINT.slice(0, 12)).toBe("da35d3220070");
     expect(REGISTRY_STATS.totalEndpoints).toBe(837);
     expect(ENDPOINTS).toHaveLength(837);
   });
@@ -159,9 +159,11 @@ describe("UDC wave: new leaves on X, Reddit, TikTok, YouTube and LinkedIn", () =
 });
 
 describe("UDC wave: own-route budgets reach the client timeout", () => {
-  it("carries route_budget_ms from the dump on the 20 routes that declare one", () => {
+  it("carries route_budget_ms from the dump on the 21 routes that declare one", () => {
     const withBudget = ENDPOINTS.filter((e) => typeof e.route_budget_ms === "number");
-    expect(withBudget).toHaveLength(20);
+    // 21 since API-576 (09/12/2026): amazon/reviews declares 100 s for a depth=100 read.
+    expect(withBudget).toHaveLength(21);
+    expect(ep("amazon", "reviews").route_budget_ms).toBe(100_000);
     expect(ep("youtube", "channel/about").route_budget_ms).toBe(270_000);
     expect(ep("threads", "search").route_budget_ms).toBe(100_000);
   });

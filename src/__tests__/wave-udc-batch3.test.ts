@@ -27,8 +27,8 @@ const opt = (e: Endpoint, name: string) => e.optionalParams.find((o) => o.name =
 const fields = (p: string, r: string) => (outputsFor(ep(p, r))?.fields ?? []).map((f) => f.path);
 
 describe("batch 3: catalogue", () => {
-  it("is built from the deployed registry d52a695abd96 (batches 4 to 6 and the brand-report wave on top of b494c2fa77a4): 837 endpoints", () => {
-    expect(REGISTRY_FINGERPRINT.slice(0, 12)).toBe("d52a695abd96");
+  it("uses the bundled registry after the Google Maps page price change", () => {
+    expect(REGISTRY_FINGERPRINT.slice(0, 12)).toBe("da35d3220070");
     expect(REGISTRY_STATS.totalEndpoints).toBe(837);
     expect(ENDPOINTS).toHaveLength(837);
   });

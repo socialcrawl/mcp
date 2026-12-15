@@ -277,6 +277,19 @@ describe("estimate_cost sizes the reservation locally", () => {
     expect(creditCeiling({ twitter: 100 }, 20).total).toBe(2000);
   });
 
+  it("scales Bluesky and Threads with the page budget, as the backend reserves them", () => {
+    // Bluesky's user/posts lane gained a cursor on 20/11/2026 (SO-47) and Threads'
+    // on 11/12/2026 (DR-TH-06), so the backend now reserves 1 x max_pages for each.
+    // Quoting 1 fixed credit sized max_credits below the ceiling: a 400 at submit.
+    expect(creditCeiling({ bluesky: 100 }, 5).total).toBe(500);
+    expect(creditCeiling({ threads: 100 }, 5).total).toBe(500);
+    // Twitch's user/videos lane still has no cursor: one page however large the budget.
+    expect(creditCeiling({ twitch: 100 }, 5).total).toBe(100);
+    // The backend's own example (cohorts service.test.ts): one Threads and one Twitch
+    // member at max_pages 20 reserve 20 + 1 = 21.
+    expect(creditCeiling({ threads: 1, twitch: 1 }, 20).total).toBe(21);
+  });
+
   it("computes a ceiling from a members array without calling the API", async () => {
     const spy = forbidFetch();
     const out = await cohorts(ctx, {
@@ -467,8 +480,10 @@ describe("the cohorts docs topic: topics, dry_run and lanes", () => {
     expect(doc).toContain("matched_topics");
     expect(doc).toContain("mention_type");
     expect(doc).toContain("dry_run");
-    // Twitter pages; LinkedIn is the fixed-window lane.
-    expect(doc).toContain("Twitter/X, TikTok, Kwai, Truth Social | 1 per page");
+    // Twitter, Bluesky and Threads page; LinkedIn and Twitch are the fixed-window lanes.
+    expect(doc).toContain("Twitter/X, TikTok, Kwai, Truth Social, Bluesky, Threads | 1 per page");
+    expect(doc).toContain("single-page platforms (LinkedIn, Twitch)");
     expect(doc).not.toContain("single-page platforms (Twitter/X");
+    expect(doc).not.toContain("Bluesky, Threads, Twitch | 1, one fixed page");
   });
 });

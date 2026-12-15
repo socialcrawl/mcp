@@ -665,7 +665,7 @@ export const CohortsInputSchema = z.object({
     .max(20)
     .optional()
     .describe(
-      "query (required, no default) and estimate_cost: page budget per member, 1-20. Twitter, Bluesky, Threads and Twitch serve one fixed page per identity and ignore anything above 1.",
+      "query (required, no default) and estimate_cost: page budget per member, 1-20. LinkedIn and Twitch serve one fixed page per identity and ignore anything above 1.",
     ),
   max_items_per_identity: z
     .number()

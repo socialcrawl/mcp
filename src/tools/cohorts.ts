@@ -115,11 +115,11 @@ export const COHORT_IDENTITY_PLATFORMS = [
  * they cost 2 per page-round.
  */
 const LANE_COST: Record<string, { fixed: number; perPage: number }> = {
-  bluesky: { fixed: 1, perPage: 0 }, // user/posts, no cursor
+  bluesky: { fixed: 0, perPage: 1 }, // user/posts, cursor since 20/11/2026 (SO-47)
   instagram: { fixed: 0, perPage: 2 }, // profile/posts + profile/reels
   kwai: { fixed: 0, perPage: 1 }, // user/posts
   linkedin: { fixed: 5, perPage: 0 }, // profile/posts, fixed window, 5cr
-  threads: { fixed: 1, perPage: 0 }, // user/posts, no cursor
+  threads: { fixed: 0, perPage: 1 }, // user/posts, cursor since 11/12/2026 (DR-TH-06)
   tiktok: { fixed: 0, perPage: 1 }, // profile/videos
   "truth-social": { fixed: 0, perPage: 1 }, // user/posts
   twitch: { fixed: 1, perPage: 0 }, // user/videos, no cursor

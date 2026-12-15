@@ -11,7 +11,7 @@
  * same fingerprint accept exactly the same calls; the freshness check compares
  * it with the live API's.
  */
-export const REGISTRY_FINGERPRINT = "d52a695abd96816305b91b11176290bfb05ef030d3a32fb7c6ec715df39e6190";
+export const REGISTRY_FINGERPRINT = "da35d3220070e7df8569d8f02fd87c538b79d29acd9c034935e840d65d5d7605";
 
 /** Live platform / endpoint / tier counts from the backend registry. */
 export const REGISTRY_STATS = {

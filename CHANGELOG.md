@@ -4,6 +4,37 @@ All notable changes to `socialcrawl-mcp` are documented here. The format
 loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.4] - 2026-12-15
+
+Covers API-566 through API-595 across 95 platforms and 837 endpoints. Registry `da35d3220070`.
+
+### Google Maps, Yelp and Facebook
+
+- For `GET /v1/google/business/reviews`, set `depth=1` through `20` to hold 3 base credits. With no depth, the request holds 5 credits for 100 reviews. Paid labels cost extra. History jobs keep their existing rates.
+- Google Maps and Yelp review pages can return `data.review_dates` on the first unfiltered page sorted by newest. Either date can be null. Google ratings and edits can affect the dates.
+- Both platforms expose address components and more photo details where available. The guide covers split opening hours, the local Yelp review date and Google's claimed status.
+- Facebook profile checks now document the retry interval when the API cannot verify page access.
+
+### Fixed
+
+- **`estimate_cost` under-quoted Bluesky and Threads cohort members.** It priced each at 1 credit whatever the page budget, while the backend reserves 1 x `max_pages_per_identity` for both (Bluesky's lane has paged since 20/11/2026, Threads' since 11/12/2026). A `max_credits` sized from the quote was refused at submission. `estimate_cost`, the `max_pages_per_identity` description and the `cohorts` topic now say that only LinkedIn and Twitch serve one fixed page.
+
+### Changed
+
+- **TikTok WhatsApp shares** (API-582). Every video row of `tiktok/search`, `search/top`, `search/hashtag`, `profile/videos`, `playlist/videos`, `user/liked`, `location/posts` and `effect/videos` carries `post.ext.whatsapp_share_count`, TikTok's count of shares to WhatsApp and part of `post.engagement.shares`; `tiktok/post` does not. In each endpoint's outputs; the `tiktok/user/liked` sample pseudonymises its one mention so it passes the sample gate.
+- **Threads account posts page back to the first post** (API-581). `threads/user/posts` pages by `cursor`: every page carries `pagination.next_cursor` while the account has older posts, the next 15 posts at 1 credit a page, an empty last page free. `max_items` / `max_pages` walk several pages in one call and `since` stops at a date. `cursor` with a `limit` above 15 is a free 400.
+- **Amazon reviews past the first 10** (API-576 to API-578). `amazon/reviews` takes `depth` (up to 100 in one call), `sort=recent` and `rating` (`1` to `5`, `positive`, `critical`); `page` or `cursor` is a free 400 that points to `depth`. It declares a 100 s route budget, so 21 routes now carry `route_budget_ms`.
+- **Instagram unfollows** (API-573). `instagram/following` with `mark_new=true` names confirmed unfollows in `data.mark_new.unfollowed`; walk with `max_pages=50`, then `cursor` if it stops.
+- API-572 (in tree, not deployed), API-579 and API-580 (latency only) moved no registry text.
+- **LinkedIn places by name** (API-568). The location filters (`geocode_location` on `linkedin/search/people`, `geocode` on `linkedin/search/jobs`, `linkedin/search/companies` and `linkedin/company/employees-count`) take a country or city by name (`Brazil`, `Brasil`, `BR`, `São Paulo, Brazil`), up to 10 comma-separated, at no extra cost. `_warnings` names the place used, and numeric geocode ids still work.
+- **X search follower counts** (API-566). `twitter/search/tweets` with `author_stats=required` looks up each author whose row arrived without a follower count. A page on which some rows still have no follower count carries one `data._warnings` line starting `author_stats_unavailable` that says on how many rows `post.ext.author_followers` is null, with or without the parameter. The endpoint description and the `author_stats` parameter say so.
+- **Other registry text.** `instagram/following` with `mark_new=true` also lists the accounts the profile stopped following in `data.mark_new.unfollowed` (API-573); `reddit/subreddit` and `reddit/profile/posts` take `stop_at_id`, the newest post you already hold, and end the page just before it.
+- API-567, API-569 and API-571 moved no registry text; `get_prism_discover` with `cursor` was already free (API-569).
+- **Our own outage 503s and the key release** (API-574, API-575, backend `433e961c2`, ahead of the cursor). The `errors` topic lists `IDEMPOTENCY_IN_PROGRESS` (409, retryable, `Retry-After` 1 to 30 s) and names the two reasons a 503 carries when our own service was briefly unavailable, `idempotency_store_unavailable` and `balance_unreadable`; neither is charged. The `idempotency` topic adds the in-progress and unavailable verdicts and says that a key a failed call held is freed within a few seconds of our database answering again.
+- 18 corpus samples still fail the sample gate and ship without a sample (`--exclude-flagged`), the same 18 as in 2.7.3.
+
+Upgrade-log cursor: API-582 (open: API-027 held, API-063 decide, API-074 held, API-489 to API-492 decide, API-536, API-537, API-539 to API-544, API-546, API-547 decide, API-545, API-560 held, API-570 decide, API-571 decide).
+
 ## [2.7.3] - 2026-12-07
 
 Re-synced with the backend registry (UPGRADE-LOG API-536 to API-565, registry `d52a695abd96`, the fingerprint production serves on 07/12/2026; rows deployed 05/12/2026 to 06/12/2026, production `72effcbce`): 95 platforms / 832 → **837 endpoints**.

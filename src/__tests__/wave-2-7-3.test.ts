@@ -23,8 +23,8 @@ const ep = (p: string, r: string, m = "GET"): Endpoint => {
 const paramNames = (e: Endpoint) => [...e.params, ...e.optionalParams].map((p) => p.name);
 
 describe("2.7.3: catalogue", () => {
-  it("is built from the deployed registry d52a695abd96: 837 endpoints", () => {
-    expect(REGISTRY_FINGERPRINT.slice(0, 12)).toBe("d52a695abd96");
+  it("uses the bundled registry after the Google Maps page price change", () => {
+    expect(REGISTRY_FINGERPRINT.slice(0, 12)).toBe("da35d3220070");
     expect(REGISTRY_STATS.totalEndpoints).toBe(837);
     expect(ENDPOINTS).toHaveLength(837);
   });

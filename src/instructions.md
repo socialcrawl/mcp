@@ -6,6 +6,7 @@ Workflow
 3. Quote before you spend: socialcrawl_estimate with the exact params. Metered calls hold the maximum up front and refund down.
 4. Call socialcrawl_request. structuredContent carries ok, credits.used / credits.remaining / credits.cached, paging.has_more / paging.next_cursor, rows, warnings. Read credits.used after every call; it is the settled charge.
 5. Page with paging.next_cursor and stop when paging.has_more is false; each page is billed. For N rows use socialcrawl_collect.
+For Google Maps and Yelp, use data.review_dates on unfiltered first pages sorted newest. Google depth=1–20 costs 3 credits plus add-ons.
 Monitors, cohorts, web scraping, background jobs, discover runs and schedules, review history, the events feed and webhooks: socialcrawl_manage. Balance, ledger, usage, status: socialcrawl_account (free).
 
 Errors (isError true, structuredContent {ok:false, code, retryable, reason, fix, did_you_mean}):

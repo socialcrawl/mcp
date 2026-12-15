@@ -23,8 +23,8 @@ const ep = (p: string, r: string, m = "GET"): Endpoint => {
 const fields = (p: string, r: string, m = "GET") => (outputsFor(ep(p, r, m))?.fields ?? []).map((f) => f.path);
 
 describe("2.7.2: catalogue", () => {
-  it("is built from the deployed registry d52a695abd96: 837 endpoints", () => {
-    expect(REGISTRY_FINGERPRINT.slice(0, 12)).toBe("d52a695abd96");
+  it("uses the bundled registry after the Google Maps page price change", () => {
+    expect(REGISTRY_FINGERPRINT.slice(0, 12)).toBe("da35d3220070");
     expect(REGISTRY_STATS.totalEndpoints).toBe(837);
     expect(ENDPOINTS).toHaveLength(837);
   });
@@ -76,7 +76,9 @@ describe("API-533: signed web webhooks", () => {
 });
 
 describe("API-534: Instagram following page size", () => {
-  it("says about 50 to 75 accounts a page, or about 200 in the larger view", () => {
-    expect(ep("instagram", "following").pricing.description).toMatch(/about 50 to 75 accounts, or about 200/);
+  // Reworded when API-567 (08/12/2026) made each walk one row per account.
+  it("says about 200 accounts a page, or 50 to 75 in the shorter view", () => {
+    expect(ep("instagram", "following").pricing.description).toMatch(/a page of about 200 accounts/);
+    expect(ep("instagram", "following").pricing.description).toMatch(/50 to 75 when Instagram's shorter view is the only answer/);
   });
 });

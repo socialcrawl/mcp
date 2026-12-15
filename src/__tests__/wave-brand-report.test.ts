@@ -70,8 +70,8 @@ const call = (area: ManageParams["area"], action: string, id?: string, input?: R
   manage(ctx, { area, action, ...(id ? { id } : {}), ...(input ? { input } : {}), ...more });
 
 describe("brand-report wave: catalogue", () => {
-  it("is built from registry d52a695abd96 (971b197c3): 837 endpoints, three ladder lanes now metered", () => {
-    expect(REGISTRY_FINGERPRINT.slice(0, 12)).toBe("d52a695abd96");
+  it("uses the bundled registry after the Google Maps page price change", () => {
+    expect(REGISTRY_FINGERPRINT.slice(0, 12)).toBe("da35d3220070");
     expect(ENDPOINTS).toHaveLength(837);
     expect(REGISTRY_STATS).toMatchObject({ totalEndpoints: 837, advancedLadder: 181, customCount: 298 });
   });
@@ -403,10 +403,10 @@ describe("API-475: prism/find-accounts platforms=facebook", () => {
   });
 });
 
-describe("the unit meters apply to these four lanes only", () => {
-  it("matches exactly explore, search-trend, shopping-insight/keyword and find-accounts", () => {
+describe("unit meter coverage", () => {
+  it("matches only the endpoints with a supported pricing rule", () => {
     const metered = ENDPOINTS.filter((x) => unitMeter(x) !== undefined).map((x) => `${x.platform}/${x.resource}`).sort();
-    expect(metered).toEqual(["google_trends/explore", "naver/search-trend", "naver/shopping-insight/keyword", "prism/find-accounts"]);
+    expect(metered).toEqual(["google/business/reviews", "google_trends/explore", "naver/search-trend", "naver/shopping-insight/keyword", "prism/find-accounts"]);
   });
 });
 

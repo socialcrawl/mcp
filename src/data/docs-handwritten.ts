@@ -32,6 +32,14 @@ Unified social, commerce, and research data API. One API key, one response envel
 
 The web-scraping/crawling/browser-automation surface (the \`web\` platform) is driven by \`socialcrawl_manage\` with \`area: "web"\`; the stateful monitors wrapper by \`area: "monitors"\`; the audience-filtered mention search (\`/v1/cohorts/*\`) by \`area: "cohorts"\`. Everything else goes through \`socialcrawl_request\`.
 
+## Google Maps and Yelp
+
+Use \`business/info\` for a place and \`business/reviews\` for reviews. Both platforms return \`place.ext.address_parts\` when available. On Google Maps, read every interval in \`place.ext.hours\` for a split shift. Check \`place.ext.people_also_search[].rating\` for a related place's rating and review count. Yelp uses \`place.ext.weekly_hours\` for its opening periods.
+
+For a small Google Maps review page, set \`depth=20\` to hold 3 base credits. Omitting \`depth\` requests 100 and holds 5. Paid labels cost extra. Ratings without text count towards the limit. Look under \`review.ext.google\` for \`author_photos_count\`, \`author_contribution_count\` and \`photos[].uploaded_at\`. Yelp exposes \`review.ext.yelp.published_at_local\` and \`photos[].thumbnail_url\` where available.
+
+On the first unfiltered page sorted by newest, read \`data.review_dates\`. Either timestamp can be null. A Google edit can affect \`last_review_at\`. Leave an unknown \`first_review_at\` blank even when you have a full page of reviews.
+
 ## Base URL
 
 https://www.socialcrawl.dev/v1
@@ -235,17 +243,20 @@ All errors follow the same envelope — every \`/v1\` exit is JSON, never a bare
 | \`ENDPOINT_NOT_FOUND\` | 404 | no | Unknown platform+resource combination |
 | \`RESOURCE_NOT_FOUND\` | 404 | no | Upstream resource does not exist or returned an empty body (BIL-01) — credits auto-refunded |
 | \`IDEMPOTENCY_KEY_CONFLICT\` | 409 | no | \`Idempotency-Key\` already used by another account (BIL-02) |
+| \`IDEMPOTENCY_IN_PROGRESS\` | 409 | **yes** | The first call with this \`Idempotency-Key\` is still running; wait \`Retry-After\` (1 to 30 s, the same number as the message) and resend the same key |
 | \`IDEMPOTENCY_KEY_PAYLOAD_MISMATCH\` | 422 | no | Same \`Idempotency-Key\` reused with different parameters (BIL-02) |
 | \`PAYLOAD_TOO_LARGE\` | 413 | no | Request body over the JSON size cap (rejected before parse) |
 | \`RATE_LIMITED\` | 429 | **yes** | Over the 600 requests/minute per-key window (AIP-09). Unbilled |
 | \`CONCURRENCY_LIMIT\` | 429 | **yes** | More than 50 simultaneous requests on the same key |
 | \`UPSTREAM_ERROR\` | 502 | **yes** | Upstream source failed — credits refunded automatically |
-| \`SERVICE_UNAVAILABLE\` | 503 | **yes** | Circuit breaker open (\`Retry-After: 30\`), or the service is briefly saturated (\`Retry-After: 5\`) — credits refunded |
+| \`SERVICE_UNAVAILABLE\` | 503 | **yes** | Circuit breaker open (\`Retry-After: 30\`), or the service is briefly saturated (\`Retry-After: 5\`) — credits refunded; \`details.reason\` \`idempotency_store_unavailable\` or \`balance_unreadable\` means our own service was briefly unavailable and nothing was charged |
 | \`INTERNAL_ERROR\` | 500 | **yes** | Bug on our side — credits refunded; the request ID is the fastest way to report it |
 
 A request that hits the request-scoped deadline returns a JSON 504 with the credit refunded before the serverless kill. A \`GET\` has 48 s for its upstream work (transcripts, Discover and a few other long routes have their own, longer limits); a call still running at 54 s gets the error envelope with a request id and \`Retry-After\`, its credits refunded and the work left to finish, so a retry after the wait can come from the cache at no charge.
 
-**Brief saturation is a fast, free 503.** When the database is queued up or the account's balance row is locked by another call, the request answers 503 \`SERVICE_UNAVAILABLE\` with \`Retry-After: 5\` within about 3 to 11 s, instead of hanging to 60 s. A request with under half a second of its time left answers the same refunded 503 with \`Retry-After: 5\` rather than starting a source call it cannot finish. Wait 5 s and retry with the same \`Idempotency-Key\`.
+On \`facebook/profile\` and \`facebook/profile/posts\`, a free 503 with \`details.reason: verification_unavailable\` means the API could not verify access. Follow \`Retry-After\`. If the check has reached its monthly limit, the response says \`Retry-After: 900\`. Keep the page's visibility unknown.
+
+**Brief saturation is a fast, free 503.** When the database is queued up or the account's balance row is locked by another call, the request answers 503 \`SERVICE_UNAVAILABLE\` with \`Retry-After: 5\` within about 3 to 11 s, instead of hanging to 60 s. A request with under half a second of its time left answers the same refunded 503 with \`Retry-After: 5\` rather than starting a source call it cannot finish. Wait 5 s and retry with the same \`Idempotency-Key\`. The billing 503 carries \`details.reason: balance_unreadable\`, and a refused key claim \`details.reason: idempotency_store_unavailable\` with \`Retry-After: 1\`. A key that a failed call held is freed within a few seconds of our database answering again; until then a same-key retry gets \`IDEMPOTENCY_IN_PROGRESS\`.
 
 **Nothing matching is not an error.** A search or list that ran and found nothing answers 200 with an empty list, \`data.empty_reason\` (for example \`no_matches\`, \`row_filtered\`, \`already_seen\`) and 0 credits, where several lanes used to answer a 404: the tag and mention searches with \`since\` or \`query\`, \`google/business/reviews\` with \`since\` or \`query\`, app-store reviews of a real app with none, \`twitter/tweet/retweeters\` of a post nobody retweeted, \`prism/launch-echo\` with no echo (\`computed.echo: "none"\`) and a GitHub repository with no open issues on \`github/repo/top-issues\`. A wrong id (an app, place or repository that does not exist) is still a refunded 404.
 
@@ -296,7 +307,7 @@ The \`socialcrawl_request\` tool (and \`socialcrawl_manage\` for the async job s
 
 ## What the server does
 
-\`lookupIdempotency(userId, key, requestHash)\` returns one of four verdicts:
+\`lookupIdempotency(userId, key, requestHash)\` returns one of these verdicts:
 
 | Outcome | HTTP | Body | Credits |
 |---------|------|------|---------|
@@ -304,12 +315,16 @@ The \`socialcrawl_request\` tool (and \`socialcrawl_manage\` for the async job s
 | \`replay\` | 200 (original status) | stored response verbatim, with \`X-Idempotent-Replay: true\` header | 0 deducted |
 | \`conflict\` | 409 | \`IDEMPOTENCY_KEY_CONFLICT\` | 0 |
 | \`payload_mismatch\` | 422 | \`IDEMPOTENCY_KEY_PAYLOAD_MISMATCH\` | 0 |
+| \`in_progress\` | 409 | \`IDEMPOTENCY_IN_PROGRESS\` with \`Retry-After\` 1 to 30 s; a GET first waits up to 20 s and replays the original when it finishes | 0 |
+| \`unavailable\` | 503 | \`SERVICE_UNAVAILABLE\`, \`details.reason: idempotency_store_unavailable\`, \`Retry-After: 1\` | 0 |
 
 The \`requestHash\` is a stable hash of \`(method, path, sorted query params)\`.
 
 ## TTL
 
 Idempotency rows live for **24h**. After that the key is reusable.
+
+A call that fails without a result is not stored, so the same key runs again. If it failed because our database was briefly unreachable, the key is freed within a few seconds of the database answering again.
 
 ## Credits and cache
 
@@ -984,7 +999,7 @@ Each item of a topic query carries:
 
 Coverage is paginated exactly like \`items\`, so a 10,000-member panel takes at least 20 pages at \`limit=500\` even when nothing matched, and later pages can carry coverage with an empty \`items\` array. Accumulate both streams until \`next_cursor\` is null. Pages are also bounded to a 1 MB body, so a short page is not necessarily the last one.
 
-On the single-page platforms (LinkedIn, Bluesky, Threads, Twitch) the source serves one fixed page per identity, so raising \`max_pages_per_identity\` cannot deepen the crawl there — \`window_complete: false\` simply means the window is beyond what the source exposes. Twitter/X does page, so its depth follows the budget.
+On the single-page platforms (LinkedIn, Twitch) the source serves one fixed page per identity, so raising \`max_pages_per_identity\` cannot deepen the crawl there — \`window_complete: false\` simply means the window is beyond what the source exposes. Twitter/X, Bluesky and Threads do page, so their depth follows the budget.
 
 ## Credits
 
@@ -998,8 +1013,8 @@ ceiling = SUM over members and their routes (credits per page x (route has a cur
 |----------|------------------------------|
 | LinkedIn | 5, one fixed page (the page cap is always 1) |
 | Instagram, YouTube | 2 per page-round (two cursor-paged routes per member) |
-| Bluesky, Threads, Twitch | 1, one fixed page (the page cap is always 1) |
-| Twitter/X, TikTok, Kwai, Truth Social | 1 per page, scales with \`max_pages_per_identity\` |
+| Twitch | 1, one fixed page (the page cap is always 1) |
+| Twitter/X, TikTok, Kwai, Truth Social, Bluesky, Threads | 1 per page, scales with \`max_pages_per_identity\` |
 
 Run \`socialcrawl_manage\` with \`area: "cohorts", action: "estimate_cost"\` (plus \`members\` or \`platform_counts\` and your \`max_pages_per_identity\`) to compute that number locally, for free, before you commit.
 

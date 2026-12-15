@@ -13,6 +13,7 @@ import type { Endpoint } from "./types.js";
  *   keyword": one request per keyword in `keyword`.
  * - `prism/find-accounts`: each platform's search at its lane price plus 1
  *   judged, and the profile lookups `profile_check` makes.
+ * - `google/business/reviews`: small pages or started blocks of reviews.
  *
  * Each meter is read from the registry wording and switches itself off when
  * that wording is gone, so a changed rule falls back to the band's ceiling
@@ -165,8 +166,30 @@ function findAccountsMeter(e: Endpoint): UnitMeter | undefined {
   };
 }
 
+function googleReviewsMeter(e: Endpoint): UnitMeter | undefined {
+  if (e.platform !== "google" || e.resource !== "business/reviews" || e.method !== "GET") return undefined;
+  const rule = /^Set `depth` to 1 through (\d+) for (\d+) credits\. Otherwise, (\d+) credits per started (\d+) reviews returned\. The default depth of (\d+) holds (\d+) credits\./.exec(e.pricing.description ?? "");
+  const depth = e.optionalParams.find((p) => p.name === "depth");
+  if (!rule || depth?.minimum !== 1 || !depth.maximum) return undefined;
+  const [, smallLimit, smallPrice, price, block, defaultDepth, defaultPrice] = rule.map(Number);
+  if (!block || !price || smallPrice !== e.pricing.minCost || defaultPrice !== e.pricing.cost ||
+      defaultDepth <= smallLimit || defaultPrice !== Math.ceil(defaultDepth / block) * price) return undefined;
+  const maximum = depth.maximum;
+  return {
+    ceiling: Math.ceil(maximum / block) * price,
+    hold(params) {
+      const parsed = Number.parseInt(str(params.depth), 10);
+      const n = Number.isFinite(parsed) ? Math.max(1, Math.min(maximum, parsed)) : defaultDepth;
+      return {
+        credits: n <= smallLimit ? smallPrice : Math.ceil(n / block) * price,
+        basis: `up to ${plural(n, "review")}`,
+      };
+    },
+  };
+}
+
 /** The unit meter this lane's rule states, or undefined. */
 export function unitMeter(e: Endpoint): UnitMeter | undefined {
   if (e.pricing.model !== "metered") return undefined;
-  return placesMeter(e) ?? segmentsMeter(e) ?? keywordSplitMeter(e) ?? findAccountsMeter(e);
+  return googleReviewsMeter(e) ?? placesMeter(e) ?? segmentsMeter(e) ?? keywordSplitMeter(e) ?? findAccountsMeter(e);
 }
