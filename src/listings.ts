@@ -1,7 +1,8 @@
 /**
  * One address per store listing (file 21 sheet A1, 28/11/2026).
  *
- * `POST /mcp/<listing>` serves the same seven tools as `/mcp`. Calls made for
+ * `POST /mcp/<listing>` serves the same seven tools as `/mcp`, except
+ * `claude-directory` (see CLAUDE_DIRECTORY_LISTING). Calls made for
  * a known listing carry `X-SocialCrawl-Client: mcp:<listing>`, which the API
  * records as the call's surface when the user agent is this server's, so the
  * accounts each store, plugin or button brings can be counted. An unknown
@@ -50,6 +51,12 @@ export function isListing(value: string): value is McpListing {
 
 /** The surface label a listing's calls carry. */
 export const listingSurface = (listing: McpListing) => `mcp:${listing}`;
+
+/**
+ * The one listing with its own tools: the Claude directory refused the seven
+ * on 13/12/2026, so it serves `claude-directory-surface.ts` (15/12/2026).
+ */
+export const CLAUDE_DIRECTORY_LISTING: McpListing = "claude-directory";
 
 /** The surface label of the /chatgpt edition. */
 export const CHATGPT_SURFACE = "mcp:chatgpt";

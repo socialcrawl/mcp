@@ -12,7 +12,8 @@ import { MCP_LISTINGS, listingResources } from "../listings.js";
 
 /**
  * File 21 sheet A1: one address per store listing, /mcp/<listing>, serving
- * the same seven tools as /mcp, so the accounts each store brings can be
+ * the same seven tools as /mcp (claude-directory has its own, see
+ * claude-directory-surface.test.ts), so the accounts each store brings can be
  * counted. Calls made for a listing carry `X-SocialCrawl-Client:
  * mcp:<listing>`; /chatgpt carries `mcp:chatgpt`. An unknown listing is served
  * exactly like /mcp and never refused.
@@ -188,11 +189,13 @@ describe("listing routes with sign-in", () => {
       .setExpirationTime("5m")
       .sign(privateKey);
   const paidCall = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "socialcrawl_account", arguments: {} } });
+  // The Claude directory edition has its own tool names.
+  const claudeCall = paidCall.replace("socialcrawl_account", "get_account_balance");
   const post = (path: string, headers: Record<string, string> = {}) =>
     fetch(`${origin}${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...headers },
-      body: paidCall,
+      body: path === "/mcp/claude-directory" ? claudeCall : paidCall,
     });
 
   it("serves each listing's own metadata, naming its own URL as the resource", async () => {
@@ -215,6 +218,30 @@ describe("listing routes with sign-in", () => {
     const res = await post("/mcp/claude-directory", { Authorization: `Bearer ${await mint(LISTING)}` });
     expect(res.status).toBe(200);
     expect(hits.some((h) => h.apiKey === "sc_alice_key" && h.surface === "mcp:claude-directory")).toBe(true);
+  });
+
+  it("needs sign-in for every tool of the Claude edition, and refuses the general tools even signed in", async () => {
+    const call = (name: string, headers: Record<string, string> = {}) =>
+      fetch(`${origin}/mcp/claude-directory`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...headers },
+        body: paidCall.replace("socialcrawl_account", name),
+      });
+    expect((await call("socialcrawl_find")).status).toBe(401);
+    expect((await call("search_reddit")).status).toBe(401);
+    const general = await call("socialcrawl_request", { Authorization: `Bearer ${await mint(LISTING)}` });
+    expect(await general.text()).toMatch(/not found/i);
+    expect(hits).toHaveLength(0);
+  });
+
+  it("never asks for the manage permission on the Claude edition, and still does elsewhere", async () => {
+    const meta = async (path: string) =>
+      ((await (await fetch(`${origin}/.well-known/oauth-protected-resource${path}`)).json()) as { scopes_supported: string[] }).scopes_supported;
+    expect(await meta("/mcp/claude-directory")).toEqual(["socialcrawl:read", "socialcrawl:spend"]);
+    expect(await meta("/mcp/claude-code")).toContain("socialcrawl:manage");
+    expect(await meta("/mcp")).toContain("socialcrawl:manage");
+    expect((await post("/mcp/claude-directory")).headers.get("www-authenticate")).not.toContain("manage");
+    expect((await post("/mcp/claude-code")).headers.get("www-authenticate")).toContain("socialcrawl:manage");
   });
 
   it("SECURITY: refuses a /mcp token on a listing and a listing token on /mcp", async () => {

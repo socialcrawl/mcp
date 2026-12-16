@@ -56,6 +56,8 @@ The discovery tools (`socialcrawl_find`, `socialcrawl_endpoint`, `socialcrawl_es
 
 **ChatGPT plugin directory.** `https://mcp.socialcrawl.dev/chatgpt` serves the same API as one tool per endpoint (`get_tiktok_profile`, `search_reddit_comments` and so on) with sign-in, because the ChatGPT directory accepts only one tool per operation. Everywhere else, use `/mcp` above: its seven tools find, price and call any endpoint.
 
+**Claude directory.** `https://mcp.socialcrawl.dev/mcp/claude-directory` is a smaller edition for topic, product and place research, with no people lookup, web fetching or monitors. [What it does and leaves out](docs/CLAUDE-DIRECTORY.md).
+
 Prefer running it locally? Every stdio option below works exactly as before.
 
 To label this server's spend, set `SOCIALCRAWL_CLIENT_TAG` (stdio) or send an `x-client-tag` header (remote): 1-64 letters, digits, `.`, `_`, `:` or `-`. It is stored on every charge, so `socialcrawl_account` `view: "usage"` with `group_by: "tag"` shows spend per tag.

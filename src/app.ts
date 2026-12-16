@@ -5,13 +5,14 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { extractApiKey } from "./auth.js";
 import { createServer } from "./server.js";
 import { createEndpointServer, endpointToolScopes } from "./endpoint-surface.js";
+import { CLAUDE_SCOPES, claudeToolScopes, createClaudeDirectoryServer } from "./claude-directory-surface.js";
 import { SERVER_NAME, SERVER_VERSION } from "./constants.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { ApiContext } from "./context.js";
 import { oauthConfigFromEnv, type OAuthResourceServerConfig } from "./oauth/config.js";
 import { mountProtectedResourceMetadata, oauthGate, RESOLVED_API_KEY } from "./oauth/resource-server.js";
 import { SCOPES_SUPPORTED } from "./oauth/scopes.js";
-import { CHATGPT_SURFACE, isListing, listingSurface } from "./listings.js";
+import { CHATGPT_SURFACE, CLAUDE_DIRECTORY_LISTING, isListing, listingSurface } from "./listings.js";
 
 export interface AppConfig {
   /** SocialCrawl API origin the tools call, no trailing slash. */
@@ -104,8 +105,9 @@ export function buildApp(config: AppConfig): express.Express {
       mountProtectedResourceMetadata(app, { resource: oauth.endpointSurface.resource, issuer: oauth.issuer }, { root: false });
     }
     // Each store listing names its own address as the resource (sheet A1).
-    for (const { resource } of oauth.listings?.values() ?? []) {
-      mountProtectedResourceMetadata(app, { resource, issuer: oauth.issuer }, { root: false });
+    for (const [slug, { resource }] of oauth.listings ?? []) {
+      const scopes = slug === CLAUDE_DIRECTORY_LISTING ? CLAUDE_SCOPES : undefined;
+      mountProtectedResourceMetadata(app, { resource, issuer: oauth.issuer }, { root: false, scopes });
     }
   }
 
@@ -166,8 +168,15 @@ export function buildApp(config: AppConfig): express.Express {
 
   // A known listing has its own gate (its own resource and audience); an
   // unknown one is gated exactly like /mcp.
+  // The Claude directory listing serves its own tools, all behind an account.
+  const claudeScopes = claudeToolScopes();
+  // A name it does not serve reaches the server, which has no such tool.
+  const claudeGate = { anonymousTools: new Set<string>(), scopesForTool: (name: string) => claudeScopes[name] ?? CLAUDE_SCOPES, scopes: CLAUDE_SCOPES };
   const listingGates = new Map(
-    [...(oauth?.listings ?? [])].map(([slug, l]) => [slug, oauthGate({ ...oauth!, resource: l.resource, verifier: l.verifier })]),
+    [...(oauth?.listings ?? [])].map(([slug, l]) => [
+      slug,
+      oauthGate({ ...oauth!, resource: l.resource, verifier: l.verifier }, slug === CLAUDE_DIRECTORY_LISTING ? claudeGate : undefined),
+    ]),
   );
   const listingGate: express.RequestHandler = (req, res, next) => {
     const slug = String(req.params.listing);
@@ -222,6 +231,16 @@ export function buildApp(config: AppConfig): express.Express {
 
   app.post("/mcp", ...mcpGate, serve(createServer));
   app.post("/chatgpt", ...chatgptGate, serve(createEndpointServer, () => CHATGPT_SURFACE));
+  // Ahead of "/mcp/:listing": the one listing with its own tools.
+  app.post(
+    `/mcp/${CLAUDE_DIRECTORY_LISTING}`,
+    (req, _res, next) => {
+      req.params.listing = CLAUDE_DIRECTORY_LISTING;
+      next();
+    },
+    listingGate,
+    serve(createClaudeDirectoryServer, () => listingSurface(CLAUDE_DIRECTORY_LISTING)),
+  );
   app.post(
     "/mcp/:listing",
     listingGate,

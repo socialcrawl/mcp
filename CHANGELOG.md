@@ -4,6 +4,10 @@ All notable changes to `socialcrawl-mcp` are documented here. The format
 loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.0] - 2026-12-16
+
+`/mcp/claude-directory` now serves its own hand-picked tools for topic, product and place research, instead of the seven `/mcp` tools. It has no people lookup, general request, web fetching, monitoring or writing tools, and it shows authors only by their public name. `get_more_rows` reads the rest of a large result free. Every other address is unchanged. See `docs/CLAUDE-DIRECTORY.md`.
+
 ## [2.7.6] - 2026-12-15
 
 `socialcrawl_endpoint` now explains when Google Maps and Yelp review dates are available. Both the text and the structured contract distinguish a free empty result, a missing listing and a free 503. After a 503, wait for the interval in `Retry-After` before repeating the request.

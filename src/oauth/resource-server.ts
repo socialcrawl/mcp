@@ -21,12 +21,12 @@ export const RESOLVED_API_KEY = "socialcrawlApiKey";
 export function mountProtectedResourceMetadata(
   app: express.Express,
   config: Pick<OAuthResourceServerConfig, "resource" | "issuer">,
-  options: { root?: boolean } = {},
+  options: { root?: boolean; scopes?: readonly string[] } = {},
 ): void {
   const metadata: OAuthProtectedResourceMetadata = {
     resource: config.resource.href,
     authorization_servers: [config.issuer],
-    scopes_supported: SCOPES_SUPPORTED,
+    scopes_supported: [...(options.scopes ?? SCOPES_SUPPORTED)],
     bearer_methods_supported: ["header"],
     resource_name: "SocialCrawl",
   };
@@ -58,6 +58,8 @@ export function mountProtectedResourceMetadata(
 export interface GateSurface {
   anonymousTools: ReadonlySet<string>;
   scopesForTool: (name: string) => readonly string[];
+  /** What sign-in asks for. Omitted: every scope. */
+  scopes?: readonly string[];
 }
 
 export function oauthGate(
@@ -83,7 +85,7 @@ export function oauthGate(
       }
       res.set(
         "WWW-Authenticate",
-        `Bearer resource_metadata="${resourceMetadataUrl}", scope="${SCOPES_SUPPORTED.join(" ")}"`,
+        `Bearer resource_metadata="${resourceMetadataUrl}", scope="${(surface?.scopes ?? SCOPES_SUPPORTED).join(" ")}"`,
       );
       res.status(401).json({
         jsonrpc: "2.0",
